@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Canada CPP 60/65/70 breakeven calculator and 15% OAS clawback monitor. 100% local, offline-ready, no uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CPP 60/65/70 &amp; OAS Clawback (Canada)">
+  <meta property="og:description" content="Compare cumulative CPP payouts for starting at 60, 65, or 70 and check CRA Line 23400 15% OAS recovery tax thresholds.">
+  <title>CPP 60/65/70 &amp; OAS Clawback (Canada)</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="title-wrap">
+        <strong data-text="appTitle">CPP 60/65/70 &amp; OAS Clawback</strong>
+        <span class="meta-line" dir="ltr">
+          <span class="region-tag">CA</span>
+          <span id="version">v001</span><span> · Beta</span>
+          <span class="byline">by TaiOne</span>
+        </span>
+      </div>
+      <div class="top-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <p class="region-note" data-text="regionNote"></p>
+
+    <section class="card inputs-card" aria-labelledby="inputsHeading">
+      <h1 id="inputsHeading" class="sr-only" data-text="inputsTitle">Retirement inputs</h1>
+      <div class="inputs-grid">
+        <div class="field">
+          <div class="field-head">
+            <label for="cppInput" data-text="cppLabel"></label>
+            <div class="num-wrap">
+              <span class="currency" aria-hidden="true">$</span>
+              <input id="cppInput" type="number" min="0" max="3000" step="0.01" inputmode="decimal" value="1507.65">
+            </div>
+          </div>
+          <input id="cppRange" type="range" min="0" max="2000" step="5" value="1507.65" aria-label="Monthly CPP at age 65 slider">
+          <div class="presets" role="group" aria-label="CPP presets">
+            <button id="presetAvg" type="button" class="chip" data-text="presetAvg"></button>
+            <button id="preset1200" type="button" class="chip" data-text="preset1200"></button>
+            <button id="presetMax" type="button" class="chip" data-text="presetMax"></button>
+          </div>
+          <p class="hint" data-text="cppHint"></p>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="incomeInput" data-text="incomeLabel"></label>
+            <div class="num-wrap">
+              <span class="currency" aria-hidden="true">$</span>
+              <input id="incomeInput" type="number" min="0" max="500000" step="500" inputmode="numeric" value="75000">
+            </div>
+          </div>
+          <input id="incomeRange" type="range" min="0" max="200000" step="1000" value="75000" aria-label="Other annual taxable income slider">
+          <div class="presets" role="group" aria-label="Income presets">
+            <button id="inc40k" type="button" class="chip">$40,000</button>
+            <button id="inc75k" type="button" class="chip">$75,000</button>
+            <button id="inc95k" type="button" class="chip">$95,000</button>
+          </div>
+          <p class="hint" data-text="incomeHint"></p>
+        </div>
+      </div>
+
+      <div class="options-row">
+        <div class="field compact">
+          <div class="field-head">
+            <label for="horizonRange" data-text="horizonLabel"></label>
+            <output id="horizonOut" class="num-pill" dir="ltr">85</output>
+          </div>
+          <input id="horizonRange" type="range" min="70" max="100" step="1" value="85">
+        </div>
+
+        <div class="field compact">
+          <span class="sub-label" data-text="oasBracketLabel"></span>
+          <div class="seg" role="group" aria-label="OAS monthly base">
+            <button id="oas65Btn" type="button" class="seg-btn active" data-text="oas65" aria-pressed="true"></button>
+            <button id="oas75Btn" type="button" class="seg-btn" data-text="oas75" aria-pressed="false"></button>
+          </div>
+        </div>
+
+        <div class="field compact">
+          <span class="sub-label" data-text="taxYearLabel"></span>
+          <div class="seg" role="group" aria-label="OAS clawback threshold year">
+            <button id="yr2026Btn" type="button" class="seg-btn active" data-text="year2026" aria-pressed="true"></button>
+            <button id="yr2025Btn" type="button" class="seg-btn" data-text="year2025" aria-pressed="false"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card clawback-card" aria-labelledby="clawbackHeading">
+      <div class="section-head">
+        <h2 id="clawbackHeading" data-text="clawbackTitle"></h2>
+        <span id="thresholdMeta" class="muted-meta" dir="ltr"></span>
+      </div>
+      <div id="clawbackBanner" class="banner" role="status"></div>
+      <div id="clawbackMeters" class="meters"></div>
+    </section>
+
+    <section class="card chart-card" aria-labelledby="chartHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="chartHeading" data-text="chartTitle"></h2>
+          <p class="hint" data-text="chartSubtitle"></p>
+        </div>
+        <div class="legend" dir="ltr">
+          <span class="leg-item leg-60"><i class="swatch s60" aria-hidden="true"></i><span data-text="legend60"></span></span>
+          <span class="leg-item leg-65"><i class="swatch s65" aria-hidden="true"></i><span data-text="legend65"></span></span>
+          <span class="leg-item leg-70"><i class="swatch s70" aria-hidden="true"></i><span data-text="legend70"></span></span>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <svg id="breakevenSvg" viewBox="0 0 680 310" role="img" aria-label="Cumulative CPP payout breakeven chart"></svg>
+      </div>
+
+      <div class="inspect-bar">
+        <label for="inspectRange" data-text="inspectAgeLabel"></label>
+        <input id="inspectRange" type="range" min="60" max="95" step="1" value="85">
+        <output id="inspectReadout" class="inspect-readout" dir="ltr"></output>
+      </div>
+
+      <div class="crossover-pills" dir="ltr">
+        <span class="cross-pill" data-text="cross65v60"></span>
+        <span class="cross-pill" data-text="cross70v60"></span>
+        <span class="cross-pill" data-text="cross70v65"></span>
+      </div>
+    </section>
+
+    <section class="card summary-card" aria-labelledby="cardsHeading">
+      <div class="section-head">
+        <h2 id="cardsHeading" data-text="cardsTitle"></h2>
+        <div class="actions-inline">
+          <button id="shareBtn" type="button" class="primary-btn" data-text="share"></button>
+          <button id="reset" type="button" class="ghost-btn" data-text="clear"></button>
+          <button id="undoBtn" type="button" class="ghost-btn" data-text="undo" hidden></button>
+        </div>
+      </div>
+      <div id="strategyCards" class="strategy-grid"></div>
+      <p class="disclaimer" data-text="disclaimer"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <h3 data-text="helpSectionGuide"></h3>
+    <p id="guideP1"></p>
+    <p id="guideP2"></p>
+    <p id="guideP3"></p>
+
+    <h3 data-text="helpDisclaimerTitle"></h3>
+    <p class="dialog-disclaimer" data-text="disclaimer"></p>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="ca-cpp-oas.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ca-cpp-oas&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">See other apps by TaiOne ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>
