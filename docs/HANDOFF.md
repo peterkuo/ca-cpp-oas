@@ -43,3 +43,11 @@
 
 - **待 GH 發布員統一建倉發布**：本機已完成 `v001 · Beta` `main` 提交與 `catalog.mjs --add ca-cpp-oas` 本機清單登記，未執行 `gh repo create`、`git push`、Pages 啟用或 `publish-app.mjs --publish`。
 - GH 發布員後續動作：建立 `peterkuo/ca-cpp-oas` 公開庫 → 推送 `main` → 啟用 GitHub Pages (`main` root) → 投遞/同步 `webApps` 公開清單（帶 `data-region="CA"` 與 `Beta` 標記）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T11:03:16.010Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ca-cpp-oas（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ca-cpp-oas/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ca-cpp-oas --sync --queue` 投遞至 `webApps` 待合批收錄。
