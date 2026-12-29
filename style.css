@@ -652,3 +652,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
     scroll-behavior: auto !important;
   }
 }
+
+/* Allow narrow screens and wider locale fonts to reflow. */
+.inspect-readout { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }

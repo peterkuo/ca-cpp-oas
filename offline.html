@@ -666,6 +666,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
     scroll-behavior: auto !important;
   }
 }
+
+/* Allow narrow screens and wider locale fonts to reflow. */
+.inspect-readout { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -851,7 +854,7 @@ SOFTWARE.</pre></details>
   </dialog>
   <div id="toast" popover="manual" role="status" aria-live="polite"></div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';

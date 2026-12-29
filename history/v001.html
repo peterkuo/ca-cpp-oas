@@ -1,0 +1,1687 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Canada CPP 60/65/70 breakeven calculator and 15% OAS clawback monitor. 100% local, offline-ready, no uploads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CPP 60/65/70 &amp; OAS Clawback (Canada)">
+  <meta property="og:description" content="Compare cumulative CPP payouts for starting at 60, 65, or 70 and check CRA Line 23400 15% OAS recovery tax thresholds.">
+  <title>CPP 60/65/70 &amp; OAS Clawback (Canada)</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #2c382f;
+  --muted: #59655c;
+  --accent: #2e5a44;
+  --accent-ink: #ffffff;
+  --line: #e2dfd5;
+  --chip: #ece9de;
+  --ok: #255a41;
+  --ok-bg: #e7f2ec;
+  --warn: #8c4f00;
+  --warn-bg: #fdf1dc;
+  --danger: #982829;
+  --danger-bg: #fae8e8;
+  --c60: #b55d35;
+  --c65: #385266;
+  --c70: #2e5a44;
+  --radius: 14px;
+  --tap-min: 44px;
+  font: 100%/1.5 system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box }
+
+/* Keep the backdrop full-bleed and the header below the upper blur. */
+:root { --top-gap: 40px }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px) }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+}
+
+main {
+  width: min(100%, 60rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.title-wrap strong {
+  font-size: clamp(1.08rem, 2.5vw, 1.32rem);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.region-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.byline { color: var(--muted) }
+
+.top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--chip);
+  color: inherit;
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active { filter: brightness(0.92) }
+:focus-visible { outline: 3px solid #246454; outline-offset: 2px }
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+#help {
+  font-weight: 600;
+  width: 44px;
+  padding: 0;
+}
+
+.region-note {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.options-row {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1.25fr;
+  gap: 14px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 780px) {
+  .inputs-grid,
+  .options-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.field-head label,
+.sub-label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.num-wrap {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 10px;
+  min-height: 44px;
+}
+
+.currency {
+  color: var(--muted);
+  font-weight: 600;
+  margin-inline-end: 4px;
+}
+
+input[type="number"] {
+  width: 6.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 600 1rem/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding: 6px 0;
+  min-height: 40px;
+}
+
+input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.num-pill {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 4px 12px;
+  border-radius: 999px;
+  min-width: 3.2rem;
+  text-align: center;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.86rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.chip.active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.seg-btn {
+  min-height: 44px;
+  font-size: 0.86rem;
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.seg-btn.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 1.04rem;
+  letter-spacing: -0.01em;
+}
+
+.muted-meta {
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.banner {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.banner.safe { background: var(--ok-bg); color: var(--ok); border-color: #c5dfd0 }
+.banner.warn { background: var(--warn-bg); color: var(--warn); border-color: #efd4a5 }
+.banner.danger { background: var(--danger-bg); color: var(--danger); border-color: #ecc1c1 }
+
+.meters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 780px) {
+  .meters { grid-template-columns: 1fr }
+}
+
+.meter-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.meter-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-track {
+  position: relative;
+  height: 10px;
+  background: #e2dfd5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.15s ease;
+}
+
+.meter-fill.safe { background: var(--ok) }
+.meter-fill.near { background: var(--warn) }
+.meter-fill.danger { background: var(--danger) }
+
+.meter-thresh {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+}
+
+.meter-note {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.meter-note.safe { color: var(--ok) }
+.meter-note.near { color: var(--warn) }
+.meter-note.danger { color: var(--danger) }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  font-size: 0.84rem;
+}
+
+.leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.swatch.s60 { background: var(--c60) }
+.swatch.s65 { background: var(--c65) }
+.swatch.s70 { background: var(--c70) }
+
+.chart-wrap {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+}
+
+#breakevenSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.inspect-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.inspect-bar label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inspect-bar input[type="range"] {
+  flex: 1 1 160px;
+}
+
+.inspect-readout {
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.crossover-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cross-pill {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--ink);
+}
+
+.actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  padding: 8px 16px;
+}
+
+.ghost-btn {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .strategy-grid { grid-template-columns: 1fr }
+}
+
+.strat-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.strat-card.winner {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: #f3f7f4;
+}
+
+.strat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.strat-title {
+  font-weight: 700;
+  font-size: 0.98rem;
+}
+
+.winner-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.strat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.87rem;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.strat-row span:first-child { color: var(--muted) }
+
+.strat-row strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.strat-row strong.danger { color: var(--danger) }
+.strat-row strong.safe { color: var(--ok) }
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop { background: #262d294d }
+dialog form { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+h2, h3 { margin-bottom: 0.35rem }
+dialog h2 { margin: 0 }
+p { margin-top: 0.25rem }
+.dialog-disclaimer { font-size: 0.88rem; color: var(--muted); line-height: 1.5 }
+
+#offline { display: block; margin-top: 1rem; text-align: center }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: 0.92rem }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center }
+footer a, summary { color: var(--accent); cursor: pointer }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+#update[hidden], [hidden] { display: none !important }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--chip); overflow-wrap: anywhere }
+#update:disabled { opacity: 0.6 }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.94rem }
+#offline { overflow-wrap: anywhere; text-decoration: none }
+
+/* Keep the release chooser inside Help. Allow long labels and large text. */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer }
+#versions[open] { padding-bottom: 10px }
+#versions p { margin: 6px 0 12px; font-size: 0.94rem; line-height: 1.5 }
+.current-version { font-weight: 600 }
+#pastVersions { list-style: none; padding: 0; margin: 0 }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted) }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--chip); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100% }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+#pastVersions a:active { opacity: 0.72 }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.94rem;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+#toast:popover-open, #toast.show { opacity: 1 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="title-wrap">
+        <strong data-text="appTitle">CPP 60/65/70 &amp; OAS Clawback</strong>
+        <span class="meta-line" dir="ltr">
+          <span class="region-tag">CA</span>
+          <span id="version">v001</span><span> · Beta</span>
+          <span class="byline">by TaiOne</span>
+        </span>
+      </div>
+      <div class="top-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <p class="region-note" data-text="regionNote"></p>
+
+    <section class="card inputs-card" aria-labelledby="inputsHeading">
+      <h1 id="inputsHeading" class="sr-only" data-text="inputsTitle">Retirement inputs</h1>
+      <div class="inputs-grid">
+        <div class="field">
+          <div class="field-head">
+            <label for="cppInput" data-text="cppLabel"></label>
+            <div class="num-wrap">
+              <span class="currency" aria-hidden="true">$</span>
+              <input id="cppInput" type="number" min="0" max="3000" step="0.01" inputmode="decimal" value="1507.65">
+            </div>
+          </div>
+          <input id="cppRange" type="range" min="0" max="2000" step="5" value="1507.65" aria-label="Monthly CPP at age 65 slider">
+          <div class="presets" role="group" aria-label="CPP presets">
+            <button id="presetAvg" type="button" class="chip" data-text="presetAvg"></button>
+            <button id="preset1200" type="button" class="chip" data-text="preset1200"></button>
+            <button id="presetMax" type="button" class="chip" data-text="presetMax"></button>
+          </div>
+          <p class="hint" data-text="cppHint"></p>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="incomeInput" data-text="incomeLabel"></label>
+            <div class="num-wrap">
+              <span class="currency" aria-hidden="true">$</span>
+              <input id="incomeInput" type="number" min="0" max="500000" step="500" inputmode="numeric" value="75000">
+            </div>
+          </div>
+          <input id="incomeRange" type="range" min="0" max="200000" step="1000" value="75000" aria-label="Other annual taxable income slider">
+          <div class="presets" role="group" aria-label="Income presets">
+            <button id="inc40k" type="button" class="chip">$40,000</button>
+            <button id="inc75k" type="button" class="chip">$75,000</button>
+            <button id="inc95k" type="button" class="chip">$95,000</button>
+          </div>
+          <p class="hint" data-text="incomeHint"></p>
+        </div>
+      </div>
+
+      <div class="options-row">
+        <div class="field compact">
+          <div class="field-head">
+            <label for="horizonRange" data-text="horizonLabel"></label>
+            <output id="horizonOut" class="num-pill" dir="ltr">85</output>
+          </div>
+          <input id="horizonRange" type="range" min="70" max="100" step="1" value="85">
+        </div>
+
+        <div class="field compact">
+          <span class="sub-label" data-text="oasBracketLabel"></span>
+          <div class="seg" role="group" aria-label="OAS monthly base">
+            <button id="oas65Btn" type="button" class="seg-btn active" data-text="oas65" aria-pressed="true"></button>
+            <button id="oas75Btn" type="button" class="seg-btn" data-text="oas75" aria-pressed="false"></button>
+          </div>
+        </div>
+
+        <div class="field compact">
+          <span class="sub-label" data-text="taxYearLabel"></span>
+          <div class="seg" role="group" aria-label="OAS clawback threshold year">
+            <button id="yr2026Btn" type="button" class="seg-btn active" data-text="year2026" aria-pressed="true"></button>
+            <button id="yr2025Btn" type="button" class="seg-btn" data-text="year2025" aria-pressed="false"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card clawback-card" aria-labelledby="clawbackHeading">
+      <div class="section-head">
+        <h2 id="clawbackHeading" data-text="clawbackTitle"></h2>
+        <span id="thresholdMeta" class="muted-meta" dir="ltr"></span>
+      </div>
+      <div id="clawbackBanner" class="banner" role="status"></div>
+      <div id="clawbackMeters" class="meters"></div>
+    </section>
+
+    <section class="card chart-card" aria-labelledby="chartHeading">
+      <div class="section-head">
+        <div>
+          <h2 id="chartHeading" data-text="chartTitle"></h2>
+          <p class="hint" data-text="chartSubtitle"></p>
+        </div>
+        <div class="legend" dir="ltr">
+          <span class="leg-item leg-60"><i class="swatch s60" aria-hidden="true"></i><span data-text="legend60"></span></span>
+          <span class="leg-item leg-65"><i class="swatch s65" aria-hidden="true"></i><span data-text="legend65"></span></span>
+          <span class="leg-item leg-70"><i class="swatch s70" aria-hidden="true"></i><span data-text="legend70"></span></span>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <svg id="breakevenSvg" viewBox="0 0 680 310" role="img" aria-label="Cumulative CPP payout breakeven chart"></svg>
+      </div>
+
+      <div class="inspect-bar">
+        <label for="inspectRange" data-text="inspectAgeLabel"></label>
+        <input id="inspectRange" type="range" min="60" max="95" step="1" value="85">
+        <output id="inspectReadout" class="inspect-readout" dir="ltr"></output>
+      </div>
+
+      <div class="crossover-pills" dir="ltr">
+        <span class="cross-pill" data-text="cross65v60"></span>
+        <span class="cross-pill" data-text="cross70v60"></span>
+        <span class="cross-pill" data-text="cross70v65"></span>
+      </div>
+    </section>
+
+    <section class="card summary-card" aria-labelledby="cardsHeading">
+      <div class="section-head">
+        <h2 id="cardsHeading" data-text="cardsTitle"></h2>
+        <div class="actions-inline">
+          <button id="shareBtn" type="button" class="primary-btn" data-text="share"></button>
+          <button id="reset" type="button" class="ghost-btn" data-text="clear"></button>
+          <button id="undoBtn" type="button" class="ghost-btn" data-text="undo" hidden></button>
+        </div>
+      </div>
+      <div id="strategyCards" class="strategy-grid"></div>
+      <p class="disclaimer" data-text="disclaimer"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <h3 data-text="helpSectionGuide"></h3>
+    <p id="guideP1"></p>
+    <p id="guideP2"></p>
+    <p id="guideP3"></p>
+
+    <h3 data-text="helpDisclaimerTitle"></h3>
+    <p class="dialog-disclaimer" data-text="disclaimer"></p>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ca-cpp-oas&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">See other apps by TaiOne ↗</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// (A) Region-locked CA Beta release: Canadian English (en) & Canadian French (fr).
+// Full 18-language UI translation is scheduled prior to Beta graduation.
+const messages = {
+  "en": {
+    "name": "English (Canada)",
+    "appTitle": "CPP 60/65/70 & OAS Clawback",
+    "regionNote": "Canada (CA) · Service Canada & CRA 2026 benchmarks · 100% local calculation",
+    "inputsTitle": "Retirement inputs",
+    "cppLabel": "Monthly CPP at age 65 (CAD)",
+    "cppHint": "Early: −0.6%/mo (−36% at 60) · Delayed: +0.7%/mo (+42% at 70)",
+    "presetAvg": "2026 Avg ($858.34)",
+    "preset1200": "$1,200",
+    "presetMax": "2026 Max ($1,507.65)",
+    "incomeLabel": "Other annual taxable income (Line 23400)",
+    "incomeHint": "RRSP/RRIF, workplace pension, taxable dividends, capital gains (TFSA excluded)",
+    "horizonLabel": "Lifespan horizon age",
+    "oasBracketLabel": "OAS monthly base",
+    "oas65": "Age 65–74 ($762.50/mo)",
+    "oas75": "Age 75+ ($838.75/mo)",
+    "taxYearLabel": "OAS clawback threshold",
+    "year2026": "2026 income ($95,323)",
+    "year2025": "2025 income ($93,454)",
+    "chartTitle": "Cumulative CPP payout breakeven (ages 60–95)",
+    "chartSubtitle": "Constant-dollar cumulative CPP received by age. Hover or drag slider to inspect.",
+    "inspectAgeLabel": "Inspect age",
+    "legend60": "Start 60 (−36%)",
+    "legend65": "Start 65 (100%)",
+    "legend70": "Start 70 (+42%)",
+    "cross65v60": "65 beats 60 at age 73.9",
+    "cross70v60": "70 beats 60 at age 78.2",
+    "cross70v65": "70 beats 65 at age 81.9",
+    "cardsTitle": "Comparison at horizon age",
+    "colStart60": "Start at 60",
+    "colStart65": "Start at 65",
+    "colStart70": "Start at 70",
+    "winnerTag": "Highest at {age}",
+    "monthlyCpp": "Monthly CPP",
+    "annualCpp": "Annual CPP",
+    "cumAtHorizon": "Cumulative CPP by {age}",
+    "line23400": "Est. Line 23400 (with OAS)",
+    "oasClawback": "15% OAS clawback",
+    "netOas": "Net OAS kept",
+    "statusSafe": "No OAS clawback ({headroom} headroom)",
+    "statusNear": "Near threshold ({headroom} below limit)",
+    "statusClawback": "Clawback: −{amount}/yr (15% over threshold)",
+    "statusFull": "100% OAS clawed back ($0 net OAS)",
+    "clawbackTitle": "OAS 15% recovery tax monitor",
+    "clawbackBannerSafe": "Below the {threshold} OAS recovery threshold under all three CPP start ages.",
+    "clawbackBannerWarn": "Delaying CPP triggers or increases the 15% OAS clawback above {threshold} (Line 23400).",
+    "clawbackBannerAll": "All three CPP start ages exceed {threshold} and trigger the 15% OAS recovery tax.",
+    "thresholdMeterLabel": "Threshold: {threshold} · Full clawback at {ceiling}",
+    "share": "Share scenario",
+    "clear": "Reset defaults",
+    "undo": "Undo",
+    "sharedCopied": "Summary and scenario link copied.",
+    "sharedDone": "Scenario shared.",
+    "resetDone": "Reset to 2026 defaults.",
+    "undoDone": "Previous inputs restored.",
+    "disclaimer": "For local estimation only — not formal legal, financial, or tax advice. Figures reflect Service Canada Q4 2026 OAS maximums ($762.50 / $838.75), 2026 CPP maximum ($1,507.65/mo) & average ($858.34/mo), −0.6%/mo early / +0.7%/mo deferral rules, and CRA Line 23400 OAS recovery tax thresholds ($95,323 for 2026 income; $93,454 for 2025 income) in constant dollars.",
+    "helpSectionGuide": "How to use",
+    "helpGuide1": "Enter your estimated **monthly CPP at age 65** (or tap the 2026 Average / Maximum presets) and **other annual taxable income** excluding CPP and OAS.",
+    "helpGuide2": "Adjust the **lifespan horizon age** to see which start age (60, 65, or 70) yields the highest cumulative CPP payout, and inspect the exact breakeven crossover ages (**73.9**, **78.2**, and **81.9**).",
+    "helpGuide3": "Check the **OAS 15% recovery tax monitor**: delaying CPP raises annual taxable income (Line 23400), which may push income above **$95,323** (2026) and trigger the **15% OAS clawback**.",
+    "helpDisclaimerTitle": "Estimation disclaimer & data sources",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "otherApps": "See other apps by TaiOne ↗",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "fr": {
+    "name": "Français (Canada)",
+    "appTitle": "RPC 60/65/70 et récupération SV",
+    "regionNote": "Canada (CA) · Repères Service Canada et ARC 2026 · Calcul 100 % local",
+    "inputsTitle": "Paramètres de retraite",
+    "cppLabel": "RPC mensuel estimé à 65 ans ($ CA)",
+    "cppHint": "Anticipé : −0,6 %/mois (−36 % à 60 ans) · Reporté : +0,7 %/mois (+42 % à 70 ans)",
+    "presetAvg": "Moy. 2026 (858,34 $)",
+    "preset1200": "1 200 $",
+    "presetMax": "Max 2026 (1 507,65 $)",
+    "incomeLabel": "Autres revenus imposables annuels (ligne 23400)",
+    "incomeHint": "REER/FERR, rente d'employeur, dividendes imposables, gains en capital (CELI exclu)",
+    "horizonLabel": "Âge d'horizon visé",
+    "oasBracketLabel": "Base mensuelle SV",
+    "oas65": "65–74 ans (762,50 $/mois)",
+    "oas75": "75 ans et + (838,75 $/mois)",
+    "taxYearLabel": "Seuil de récupération SV",
+    "year2026": "Revenu 2026 (95 323 $)",
+    "year2025": "Revenu 2025 (93 454 $)",
+    "chartTitle": "Seuil de rentabilité cumulatif du RPC (60–95 ans)",
+    "chartSubtitle": "Montant cumulatif en dollars constants selon l'âge. Glissez le curseur pour inspecter.",
+    "inspectAgeLabel": "Âge inspecté",
+    "legend60": "Début 60 (−36 %)",
+    "legend65": "Début 65 (100 %)",
+    "legend70": "Début 70 (+42 %)",
+    "cross65v60": "65 dépasse 60 à 73,9 ans",
+    "cross70v60": "70 dépasse 60 à 78,2 ans",
+    "cross70v65": "70 dépasse 65 à 81,9 ans",
+    "cardsTitle": "Comparaison à l'âge d'horizon",
+    "colStart60": "Début à 60 ans",
+    "colStart65": "Début à 65 ans",
+    "colStart70": "Début à 70 ans",
+    "winnerTag": "Meilleur à {age} ans",
+    "monthlyCpp": "RPC mensuel",
+    "annualCpp": "RPC annuel",
+    "cumAtHorizon": "RPC cumulé à {age} ans",
+    "line23400": "Ligne 23400 est. (avec SV)",
+    "oasClawback": "Récupération SV (15 %)",
+    "netOas": "SV nette conservée",
+    "statusSafe": "Aucune récupération (marge {headroom})",
+    "statusNear": "Près du seuil (marge {headroom})",
+    "statusClawback": "Récupération : −{amount}/an (15 % sur l'excédent)",
+    "statusFull": "SV récupérée à 100 % (0 $ net)",
+    "clawbackTitle": "Moniteur d'impôt de récupération SV (15 %)",
+    "clawbackBannerSafe": "Sous le seuil de récupération SV ({threshold}) pour les trois âges de début du RPC.",
+    "clawbackBannerWarn": "Reporter le RPC déclenche ou augmente la récupération de 15 % au-dessus de {threshold} (ligne 23400).",
+    "clawbackBannerAll": "Les trois scénarios dépassent {threshold} et déclenchent l'impôt de récupération de 15 %.",
+    "thresholdMeterLabel": "Seuil : {threshold} · Récupération complète à {ceiling}",
+    "share": "Partager le scénario",
+    "clear": "Réinitialiser",
+    "undo": "Annuler",
+    "sharedCopied": "Résumé et lien du scénario copiés.",
+    "sharedDone": "Scénario partagé.",
+    "resetDone": "Valeurs 2026 rétablies.",
+    "undoDone": "Paramètres précédents restaurés.",
+    "disclaimer": "À titre d'estimation locale uniquement — ne constitue pas un avis juridique, financier ou fiscal officiel. Fondé sur les maximums SV T4 2026 de Service Canada (762,50 $ / 838,75 $), le RPC 2026 max (1 507,65 $/mois) et moyen (858,34 $/mois), l'ajustement −0,6 %/+0,7 % par mois et les seuils ARC ligne 23400 (95 323 $ pour 2026 ; 93 454 $ pour 2025) en dollars constants.",
+    "helpSectionGuide": "Mode d'emploi",
+    "helpGuide1": "Saisissez votre **RPC mensuel estimé à 65 ans** (ou utilisez les préréglages 2026) et vos **autres revenus imposables annuels** hors RPC et SV.",
+    "helpGuide2": "Ajustez **l'âge d'horizon** pour comparer le cumul du RPC entre 60, 65 et 70 ans et repérer les points d'équilibre (**73,9**, **78,2** et **81,9 ans**).",
+    "helpGuide3": "Surveillez la **récupération de la SV (15 %)** : reporter le RPC augmente votre revenu net (ligne 23400), pouvant dépasser **95 323 $** (2026) et réduire votre SV.",
+    "helpDisclaimerTitle": "Avertissement et sources officielles",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus recente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "otherApps": "Voir les autres applis de TaiOne ↗",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'ca-cpp-oas.language';
+const stateStorageKey = 'ca-cpp-oas.state.v1';
+const SCHEMA_VERSION = 1;
+
+// Official Service Canada & CRA constants (verified 2026)
+const CPP_2026_MAX = 1507.65;
+const CPP_2026_AVG = 858.34;
+const OAS_MONTHLY = { 65: 762.50, 75: 838.75 }; // Q4 2026 Service Canada maximums
+const OAS_THRESHOLDS = { 2026: 95323, 2025: 93454 }; // CRA Line 23400 recovery thresholds
+const OAS_CLAWBACK_RATE = 0.15;
+const NEAR_THRESHOLD_BAND = 5000;
+
+const DEFAULTS = Object.freeze({
+  schemaVersion: SCHEMA_VERSION,
+  cpp65: CPP_2026_MAX,
+  otherIncome: 75000,
+  horizonAge: 85,
+  oasBracket: 65,
+  taxYear: 2026,
+  inspectAge: 85
+});
+
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+let toastTimer = 0;
+
+function showToast(message, durationMs = 1800) {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toast.textContent = String(message ?? '');
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:ca-cpp-oas:v001:' + langStorageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function clamp(num, min, max, fallback) {
+  const n = Number(num);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizeState(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const horizonAge = Math.round(clamp(input.horizonAge, 70, 100, DEFAULTS.horizonAge));
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    cpp65: Math.round(clamp(input.cpp65, 0, 3000, DEFAULTS.cpp65) * 100) / 100,
+    otherIncome: Math.round(clamp(input.otherIncome, 0, 500000, DEFAULTS.otherIncome)),
+    horizonAge,
+    oasBracket: Number(input.oasBracket) === 75 ? 75 : 65,
+    taxYear: Number(input.taxYear) === 2025 ? 2025 : 2026,
+    inspectAge: Math.round(clamp(input.inspectAge ?? horizonAge, 60, 95, horizonAge))
+  };
+}
+
+function loadInitialState() {
+  let saved = null;
+  try {
+    const raw = localStorage.getItem('archive:ca-cpp-oas:v001:' + stateStorageKey);
+    if (raw) saved = JSON.parse(raw);
+  } catch {}
+  const base = normalizeState(saved);
+  if (location.hash && location.hash.length > 1) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const patch = { ...base };
+    if (params.has('cpp')) patch.cpp65 = params.get('cpp');
+    if (params.has('inc')) patch.otherIncome = params.get('inc');
+    if (params.has('age')) {
+      patch.horizonAge = params.get('age');
+      patch.inspectAge = params.get('age');
+    }
+    if (params.has('oas')) patch.oasBracket = params.get('oas');
+    if (params.has('yr')) patch.taxYear = params.get('yr');
+    return normalizeState(patch);
+  }
+  return base;
+}
+
+let state = loadInitialState();
+let undoSnapshot = null;
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:ca-cpp-oas:v001:' + stateStorageKey, JSON.stringify(state));
+  } catch {}
+}
+
+function fmtMoney(amount, decimals = 0) {
+  const code = currentLang();
+  const locale = code === 'fr' ? 'fr-CA' : 'en-CA';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'CAD',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  }).format(amount);
+}
+
+function fmtTpl(template, vars) {
+  return String(template).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+}
+
+function renderBoldText(node, text) {
+  node.replaceChildren();
+  const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
+  for (const part of parts) {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      const strong = document.createElement('strong');
+      strong.textContent = part.slice(2, -2);
+      node.append(strong);
+    } else if (part) {
+      node.append(document.createTextNode(part));
+    }
+  }
+}
+
+function cppFactor(startAge) {
+  if (startAge < 65) return 1 - (65 - startAge) * 12 * 0.006;
+  if (startAge > 65) return 1 + (startAge - 65) * 12 * 0.007;
+  return 1;
+}
+
+function computeScenario(startAge) {
+  const factor = cppFactor(startAge);
+  const monthlyCpp = state.cpp65 * factor;
+  const annualCpp = monthlyCpp * 12;
+  const grossOasAnnual = OAS_MONTHLY[state.oasBracket] * 12;
+  const threshold = OAS_THRESHOLDS[state.taxYear];
+  const ceiling = threshold + grossOasAnnual / OAS_CLAWBACK_RATE;
+  const line23400 = state.otherIncome + annualCpp + grossOasAnnual;
+  const excess = Math.max(0, line23400 - threshold);
+  const clawbackAnnual = Math.min(grossOasAnnual, excess * OAS_CLAWBACK_RATE);
+  const netOasAnnual = grossOasAnnual - clawbackAnnual;
+  const cumAtHorizon = Math.max(0, state.horizonAge - startAge) * 12 * monthlyCpp;
+  let status = 'safe';
+  if (clawbackAnnual >= grossOasAnnual - 0.5) status = 'full';
+  else if (clawbackAnnual > 0.5) status = 'clawback';
+  else if (threshold - line23400 <= NEAR_THRESHOLD_BAND) status = 'near';
+
+  return {
+    startAge,
+    factor,
+    monthlyCpp,
+    annualCpp,
+    grossOasAnnual,
+    threshold,
+    ceiling,
+    line23400,
+    clawbackAnnual,
+    netOasAnnual,
+    cumAtHorizon,
+    status
+  };
+}
+
+function renderChart(scenarios) {
+  const svg = el('breakevenSvg');
+  if (!svg) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const W = 680, H = 310;
+  const pad = { top: 20, right: 24, bottom: 40, left: 74 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+  const minAge = 60, maxAge = 95;
+  const xOf = age => pad.left + ((age - minAge) / (maxAge - minAge)) * plotW;
+
+  const maxCum = Math.max(
+    10000,
+    ...scenarios.map(s => Math.max(0, maxAge - s.startAge) * 12 * s.monthlyCpp)
+  );
+  const niceStep = Math.pow(10, Math.floor(Math.log10(maxCum / 4)));
+  const yMax = Math.ceil((maxCum * 1.08) / niceStep) * niceStep;
+  const yOf = val => pad.top + plotH - (val / yMax) * plotH;
+
+  const mk = (tag, attrs = {}, text = '') => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  svg.replaceChildren();
+
+  // Horizontal grid + Y labels
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const val = (yMax / ticks) * i;
+    const y = yOf(val);
+    svg.append(mk('line', {
+      x1: pad.left, y1: y, x2: W - pad.right, y2: y,
+      stroke: i === 0 ? '#b7b3a6' : '#e2dfd5', 'stroke-width': 1
+    }));
+    const label = val >= 1000 ? '$' + Math.round(val / 1000) + 'k' : '$0';
+    svg.append(mk('text', {
+      x: pad.left - 8, y: y + 4, 'text-anchor': 'end',
+      fill: '#59655c', 'font-size': 11, 'font-family': 'system-ui, sans-serif'
+    }, label));
+  }
+
+  // X ticks (every 5 years)
+  for (let age = 60; age <= 95; age += 5) {
+    const x = xOf(age);
+    svg.append(mk('line', {
+      x1: x, y1: pad.top, x2: x, y2: pad.top + plotH,
+      stroke: '#ece9de', 'stroke-width': 1
+    }));
+    svg.append(mk('text', {
+      x, y: H - 14, 'text-anchor': 'middle',
+      fill: '#59655c', 'font-size': 11, 'font-family': 'system-ui, sans-serif'
+    }, String(age)));
+  }
+
+  // Horizon vertical line
+  const hx = xOf(clamp(state.horizonAge, minAge, maxAge, 85));
+  svg.append(mk('line', {
+    x1: hx, y1: pad.top, x2: hx, y2: pad.top + plotH,
+    stroke: '#2c382f', 'stroke-width': 1.5, 'stroke-dasharray': '4 4', opacity: 0.55
+  }));
+  svg.append(mk('text', {
+    x: hx, y: pad.top - 5, 'text-anchor': 'middle',
+    fill: '#2c382f', 'font-size': 11, 'font-weight': 700, 'font-family': 'system-ui, sans-serif'
+  }, String(state.horizonAge)));
+
+  // Inspect marker line
+  const ix = xOf(clamp(state.inspectAge, minAge, maxAge, 85));
+  svg.append(mk('line', {
+    x1: ix, y1: pad.top, x2: ix, y2: pad.top + plotH,
+    stroke: '#2e5a44', 'stroke-width': 1.5, opacity: 0.35
+  }));
+
+  // Cumulative curves for 60, 65, 70
+  const colors = { 60: '#b55d35', 65: '#385266', 70: '#2e5a44' };
+  const dashes = { 60: '7 4', 65: 'none', 70: 'none' };
+  for (const s of scenarios) {
+    const pts = [];
+    for (let age = minAge; age <= maxAge; age++) {
+      const val = Math.max(0, age - s.startAge) * 12 * s.monthlyCpp;
+      pts.push(xOf(age).toFixed(1) + ',' + yOf(val).toFixed(1));
+    }
+    svg.append(mk('polyline', {
+      fill: 'none',
+      stroke: colors[s.startAge],
+      'stroke-width': s.startAge === 70 ? 3 : 2.5,
+      'stroke-dasharray': dashes[s.startAge],
+      points: pts.join(' ')
+    }));
+
+    const iyVal = Math.max(0, state.inspectAge - s.startAge) * 12 * s.monthlyCpp;
+    svg.append(mk('circle', {
+      cx: ix, cy: yOf(iyVal), r: 4.5,
+      fill: colors[s.startAge], stroke: '#fffef9', 'stroke-width': 1.5
+    }));
+  }
+
+  // Crossover dots (only meaningful when cpp65 > 0)
+  if (state.cpp65 > 0) {
+    const crossovers = [
+      { age: 73 + 10 / 12, label: '73.9', s: scenarios[0] },
+      { age: 78 + 2.46 / 12, label: '78.2', s: scenarios[0] },
+      { age: 81 + 10.86 / 12, label: '81.9', s: scenarios[1] }
+    ];
+    for (const c of crossovers) {
+      const val = (c.age - c.s.startAge) * 12 * c.s.monthlyCpp;
+      const cx = xOf(c.age);
+      const cy = yOf(val);
+      svg.append(mk('circle', {
+        cx, cy, r: 5, fill: '#fffef9', stroke: '#2c382f', 'stroke-width': 2
+      }));
+      svg.append(mk('text', {
+        x: cx, y: cy - 10, 'text-anchor': 'middle',
+        fill: '#2c382f', 'font-size': 10.5, 'font-weight': 700, 'font-family': 'system-ui, sans-serif'
+      }, c.label));
+    }
+  }
+}
+
+function render() {
+  const t = messages[currentLang()];
+  const scenarios = [60, 65, 70].map(computeScenario);
+  const threshold = OAS_THRESHOLDS[state.taxYear];
+  const grossOasAnnual = OAS_MONTHLY[state.oasBracket] * 12;
+  const ceiling = threshold + grossOasAnnual / OAS_CLAWBACK_RATE;
+
+  // Sync input controls
+  el('cppInput').value = String(state.cpp65);
+  el('cppRange').value = String(Math.min(2000, state.cpp65));
+  el('incomeInput').value = String(state.otherIncome);
+  el('incomeRange').value = String(Math.min(200000, state.otherIncome));
+  el('horizonRange').value = String(state.horizonAge);
+  el('horizonOut').textContent = String(state.horizonAge);
+  el('inspectRange').value = String(state.inspectAge);
+
+  // Preset highlights
+  el('presetAvg').classList.toggle('active', Math.abs(state.cpp65 - CPP_2026_AVG) < 0.05);
+  el('preset1200').classList.toggle('active', Math.abs(state.cpp65 - 1200) < 0.05);
+  el('presetMax').classList.toggle('active', Math.abs(state.cpp65 - CPP_2026_MAX) < 0.05);
+  el('inc40k').classList.toggle('active', state.otherIncome === 40000);
+  el('inc75k').classList.toggle('active', state.otherIncome === 75000);
+  el('inc95k').classList.toggle('active', state.otherIncome === 95000);
+
+  // Segmented buttons
+  el('oas65Btn').classList.toggle('active', state.oasBracket === 65);
+  el('oas65Btn').setAttribute('aria-pressed', String(state.oasBracket === 65));
+  el('oas75Btn').classList.toggle('active', state.oasBracket === 75);
+  el('oas75Btn').setAttribute('aria-pressed', String(state.oasBracket === 75));
+  el('yr2026Btn').classList.toggle('active', state.taxYear === 2026);
+  el('yr2026Btn').setAttribute('aria-pressed', String(state.taxYear === 2026));
+  el('yr2025Btn').classList.toggle('active', state.taxYear === 2025);
+  el('yr2025Btn').setAttribute('aria-pressed', String(state.taxYear === 2025));
+
+  // Clawback banner & meters
+  el('thresholdMeta').textContent = fmtTpl(t.thresholdMeterLabel, {
+    threshold: fmtMoney(threshold),
+    ceiling: fmtMoney(ceiling)
+  });
+
+  const anyClawback = scenarios.some(s => s.clawbackAnnual > 0.5);
+  const allClawback = scenarios.every(s => s.clawbackAnnual > 0.5);
+  const banner = el('clawbackBanner');
+  banner.className = 'banner ' + (allClawback ? 'danger' : anyClawback ? 'warn' : 'safe');
+  banner.textContent = fmtTpl(
+    allClawback ? t.clawbackBannerAll : anyClawback ? t.clawbackBannerWarn : t.clawbackBannerSafe,
+    { threshold: fmtMoney(threshold) }
+  );
+
+  const meters = el('clawbackMeters');
+  meters.replaceChildren();
+  const scaleMax = Math.max(ceiling * 1.05, ...scenarios.map(s => s.line23400));
+  const threshPct = Math.min(98, (threshold / scaleMax) * 100);
+  const colTitles = { 60: t.colStart60, 65: t.colStart65, 70: t.colStart70 };
+
+  for (const s of scenarios) {
+    const box = document.createElement('div');
+    box.className = 'meter-box';
+
+    const top = document.createElement('div');
+    top.className = 'meter-top';
+    const nameEl = document.createElement('span');
+    nameEl.textContent = colTitles[s.startAge];
+    const incEl = document.createElement('span');
+    incEl.textContent = fmtMoney(s.line23400);
+    top.append(nameEl, incEl);
+
+    const track = document.createElement('div');
+    track.className = 'meter-track';
+    const fill = document.createElement('div');
+    const cls = (s.status === 'clawback' || s.status === 'full') ? 'danger' : s.status === 'near' ? 'near' : 'safe';
+    fill.className = 'meter-fill ' + cls;
+    fill.style.width = Math.min(100, (s.line23400 / scaleMax) * 100).toFixed(1) + '%';
+    const marker = document.createElement('div');
+    marker.className = 'meter-thresh';
+    marker.style.left = threshPct.toFixed(1) + '%';
+    track.append(fill, marker);
+
+    const note = document.createElement('div');
+    note.className = 'meter-note ' + cls;
+    if (s.status === 'full') note.textContent = t.statusFull;
+    else if (s.status === 'clawback') note.textContent = fmtTpl(t.statusClawback, { amount: fmtMoney(s.clawbackAnnual) });
+    else if (s.status === 'near') note.textContent = fmtTpl(t.statusNear, { headroom: fmtMoney(threshold - s.line23400) });
+    else note.textContent = fmtTpl(t.statusSafe, { headroom: fmtMoney(threshold - s.line23400) });
+
+    box.append(top, track, note);
+    meters.append(box);
+  }
+
+  // Inspect readout
+  const c60 = Math.max(0, state.inspectAge - 60) * 12 * scenarios[0].monthlyCpp;
+  const c65 = Math.max(0, state.inspectAge - 65) * 12 * scenarios[1].monthlyCpp;
+  const c70 = Math.max(0, state.inspectAge - 70) * 12 * scenarios[2].monthlyCpp;
+  el('inspectReadout').textContent = `${state.inspectAge} · 60: ${fmtMoney(c60)} · 65: ${fmtMoney(c65)} · 70: ${fmtMoney(c70)}`;
+
+  renderChart(scenarios);
+
+  // Strategy comparison cards
+  const bestCum = Math.max(...scenarios.map(s => s.cumAtHorizon));
+  const cards = el('strategyCards');
+  cards.replaceChildren();
+
+  for (const s of scenarios) {
+    const isWinner = state.cpp65 > 0 && Math.abs(s.cumAtHorizon - bestCum) < 1;
+    const card = document.createElement('article');
+    card.className = 'strat-card' + (isWinner ? ' winner' : '');
+
+    const head = document.createElement('div');
+    head.className = 'strat-head';
+    const title = document.createElement('span');
+    title.className = 'strat-title';
+    title.textContent = colTitles[s.startAge];
+    head.append(title);
+    if (isWinner) {
+      const badge = document.createElement('span');
+      badge.className = 'winner-badge';
+      badge.textContent = fmtTpl(t.winnerTag, { age: state.horizonAge });
+      head.append(badge);
+    }
+    card.append(head);
+
+    const rows = [
+      [t.monthlyCpp, fmtMoney(s.monthlyCpp, 2), ''],
+      [t.annualCpp, fmtMoney(s.annualCpp), ''],
+      [fmtTpl(t.cumAtHorizon, { age: state.horizonAge }), fmtMoney(s.cumAtHorizon), ''],
+      [t.line23400, fmtMoney(s.line23400), ''],
+      [t.oasClawback, s.clawbackAnnual > 0.5 ? '−' + fmtMoney(s.clawbackAnnual) : fmtMoney(0), s.clawbackAnnual > 0.5 ? 'danger' : 'safe'],
+      [t.netOas, fmtMoney(s.netOasAnnual), '']
+    ];
+    for (const [k, v, tone] of rows) {
+      const row = document.createElement('div');
+      row.className = 'strat-row';
+      const label = document.createElement('span');
+      label.textContent = k;
+      const val = document.createElement('strong');
+      if (tone) val.className = tone;
+      val.textContent = v;
+      row.append(label, val);
+      card.append(row);
+    }
+    cards.append(card);
+  }
+
+  el('undoBtn').hidden = !undoSnapshot;
+}
+
+function updateState(patch, clearUndo = true) {
+  if (clearUndo) undoSnapshot = null;
+  state = normalizeState({ ...state, ...patch });
+  saveState();
+  render();
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
+  renderBoldText(el('guideP1'), t.helpGuide1);
+  renderBoldText(el('guideP2'), t.helpGuide2);
+  renderBoldText(el('guideP3'), t.helpGuide3);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'ca-cpp-oas', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  render();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:ca-cpp-oas:v001:' + langStorageKey, choice);
+    else localStorage.removeItem('archive:ca-cpp-oas:v001:' + langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+document.addEventListener('keydown', e => {
+  if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+    if (!dialog.open) dialog.showModal();
+  }
+});
+
+// Wire interactive controls
+el('cppInput').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  if (Number.isFinite(v)) updateState({ cpp65: v });
+});
+el('cppRange').addEventListener('input', e => updateState({ cpp65: Number(e.target.value) }));
+el('presetAvg').addEventListener('click', () => updateState({ cpp65: CPP_2026_AVG }));
+el('preset1200').addEventListener('click', () => updateState({ cpp65: 1200 }));
+el('presetMax').addEventListener('click', () => updateState({ cpp65: CPP_2026_MAX }));
+
+el('incomeInput').addEventListener('input', e => {
+  const v = Number(e.target.value);
+  if (Number.isFinite(v)) updateState({ otherIncome: v });
+});
+el('incomeRange').addEventListener('input', e => updateState({ otherIncome: Number(e.target.value) }));
+el('inc40k').addEventListener('click', () => updateState({ otherIncome: 40000 }));
+el('inc75k').addEventListener('click', () => updateState({ otherIncome: 75000 }));
+el('inc95k').addEventListener('click', () => updateState({ otherIncome: 95000 }));
+
+el('horizonRange').addEventListener('input', e => {
+  const age = Number(e.target.value);
+  updateState({ horizonAge: age, inspectAge: age });
+});
+el('inspectRange').addEventListener('input', e => updateState({ inspectAge: Number(e.target.value) }));
+
+el('oas65Btn').addEventListener('click', () => updateState({ oasBracket: 65 }));
+el('oas75Btn').addEventListener('click', () => updateState({ oasBracket: 75 }));
+el('yr2026Btn').addEventListener('click', () => updateState({ taxYear: 2026 }));
+el('yr2025Btn').addEventListener('click', () => updateState({ taxYear: 2025 }));
+
+// Pointer scrubbing on SVG chart
+const svgEl = el('breakevenSvg');
+let scrubbing = false;
+function scrubFromPointer(clientX) {
+  const rect = svgEl.getBoundingClientRect();
+  if (!rect.width) return;
+  const xSvg = ((clientX - rect.left) / rect.width) * 680;
+  const ratio = (xSvg - 74) / (680 - 74 - 24);
+  const age = Math.round(clamp(60 + ratio * 35, 60, 95, state.inspectAge));
+  if (age !== state.inspectAge) updateState({ inspectAge: age }, false);
+}
+svgEl.addEventListener('pointerdown', e => {
+  scrubbing = true;
+  try { svgEl.setPointerCapture(e.pointerId); } catch {}
+  scrubFromPointer(e.clientX);
+});
+svgEl.addEventListener('pointermove', e => { if (scrubbing) scrubFromPointer(e.clientX); });
+svgEl.addEventListener('pointerup', () => { scrubbing = false; });
+svgEl.addEventListener('pointercancel', () => { scrubbing = false; });
+
+el('reset').addEventListener('click', () => {
+  const t = messages[currentLang()];
+  undoSnapshot = { ...state };
+  state = { ...DEFAULTS };
+  saveState();
+  render();
+  showToast(t.resetDone, 3600);
+});
+
+el('undoBtn').addEventListener('click', () => {
+  if (!undoSnapshot) return;
+  const t = messages[currentLang()];
+  state = normalizeState(undoSnapshot);
+  undoSnapshot = null;
+  saveState();
+  render();
+  showToast(t.undoDone);
+});
+
+el('shareBtn').addEventListener('click', async () => {
+  const t = messages[currentLang()];
+  const scenarios = [60, 65, 70].map(computeScenario);
+  const best = scenarios.reduce((a, b) => (b.cumAtHorizon > a.cumAtHorizon ? b : a));
+  const threshold = OAS_THRESHOLDS[state.taxYear];
+  const hash = new URLSearchParams({
+    cpp: String(state.cpp65),
+    inc: String(state.otherIncome),
+    age: String(state.horizonAge),
+    oas: String(state.oasBracket),
+    yr: String(state.taxYear)
+  }).toString();
+  const base = location.protocol === 'file:' ? 'https://peterkuo.github.io/ca-cpp-oas/' : location.origin + location.pathname;
+  const url = base + '#' + hash;
+  const summary = [
+    t.appTitle,
+    `CPP @65: ${fmtMoney(state.cpp65, 2)}/mo · Other income: ${fmtMoney(state.otherIncome)}/yr · Horizon: ${state.horizonAge}`,
+    `Best cumulative CPP at ${state.horizonAge}: Start ${best.startAge} (${fmtMoney(best.cumAtHorizon)})`,
+    `OAS clawback (${fmtMoney(threshold)}): 60 -> ${fmtMoney(scenarios[0].clawbackAnnual)}/yr | 65 -> ${fmtMoney(scenarios[1].clawbackAnnual)}/yr | 70 -> ${fmtMoney(scenarios[2].clawbackAnnual)}/yr`,
+    url
+  ].join('\n');
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t.appTitle, text: summary, url });
+      showToast(t.sharedDone);
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(summary);
+      showToast(t.sharedCopied);
+      return;
+    }
+  } catch {}
+  if (location.protocol !== 'file:') {
+    try { history.replaceState(null, '', '#' + hash); } catch {}
+  }
+  showToast(t.sharedCopied);
+});
+
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'ca-cpp-oas-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>

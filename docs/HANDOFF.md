@@ -51,3 +51,7 @@
 - **正式網址**：https://peterkuo.github.io/ca-cpp-oas/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs ca-cpp-oas --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## v002 回歸檢查
+
+寬字型或德文介面下允許窄螢幕換行，檢查 360px 和 390px 不超出視窗。網頁與離線版都須可操作。
