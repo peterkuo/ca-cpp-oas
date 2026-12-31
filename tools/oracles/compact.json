@@ -1,0 +1,147 @@
+{
+  "appId": "ca-cpp-oas",
+  "defaultEvaluationDate": "2026-06-01",
+  "defaults": {
+    "pensionableEarningsCad": "74600.00",
+    "netWorldIncomeCad": "100000.00",
+    "contributorType": "employee",
+    "oasThresholdYear": "tax_year_2026"
+  },
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "grouped": [
+        "74,600.00",
+        null
+      ],
+      "min": "0",
+      "max": "1000000000",
+      "extra": [
+        ["0", 0],
+        ["0.00", 0],
+        ["3500.00", 350000],
+        ["74600.00", 7460000],
+        ["85000.00", 8500000],
+        ["95323.00", 9532300],
+        ["-1.00", null],
+        ["74600.123", null]
+      ],
+      "basis": "CA-CPP-OAS-AMOUNT: Strict non-negative CAD parser (0.00..10000000.00, 2 decimal places / cents, ungrouped, unsigned)"
+    },
+    "fields": {
+      "pensionableEarningsField": {
+        "field": "pensionableEarningsCad",
+        "outputId": "totalCppCad",
+        "evaluationDate": "2026-06-01",
+        "valid": ["50000.00", 276675],
+        "cases": [["", null], ["-1.00", null], ["10000000.01", null], ["74,600.00", null], ["50000.123", null]],
+        "basis": "Annual pensionable earnings in CAD (0.00..10000000.00, ungrouped, <=2dp)"
+      },
+      "netWorldIncomeField": {
+        "field": "netWorldIncomeCad",
+        "outputId": "oasClawbackCad",
+        "evaluationDate": "2026-06-01",
+        "valid": ["115323.00", 300000],
+        "cases": [["", null], ["-1.00", null], ["10000000.01", null], ["100,000.00", null], ["95323.123", null]],
+        "basis": "Annual net world income in CAD (0.00..10000000.00, ungrouped, <=2dp)"
+      },
+      "contributorTypeField": {
+        "field": "contributorType",
+        "outputId": "totalCppCad",
+        "evaluationDate": "2026-06-01",
+        "valid": ["self_employed", 846090],
+        "cases": [["", null], ["employer", null], ["qpp", null]],
+        "basis": "Contributor type enum (employee / self_employed)"
+      },
+      "oasThresholdYearField": {
+        "field": "oasThresholdYear",
+        "outputId": "oasThresholdCad",
+        "evaluationDate": "2026-06-01",
+        "valid": ["tax_year_2025", 9345400],
+        "cases": [["", null], ["tax_year_2024", null], ["2026", null]],
+        "basis": "OAS recovery tax threshold year enum (tax_year_2026 / tax_year_2025)"
+      }
+    },
+    "boundaries": {
+      "cppBasicExemption": {
+        "field": "pensionableEarningsCad",
+        "outputId": "cpp1PensionableCad",
+        "evaluationDate": "2026-06-01",
+        "before": ["3499.99", 0],
+        "at": ["3500.00", 0],
+        "after": ["3500.01", 1],
+        "basis": "CRA 2026 CPP basic exemption C$3,500.00: <= 3,500.00 has C$0 pensionable earnings; 3,500.01 has C$0.01"
+      },
+      "cppYmpe2026": {
+        "field": "pensionableEarningsCad",
+        "outputId": "isAtYmpeMax",
+        "evaluationDate": "2026-06-01",
+        "before": ["74599.99", false],
+        "at": ["74600.00", true],
+        "after": ["74600.01", true],
+        "basis": "CRA 2026 YMPE ceiling C$74,600.00: reaches CPP1 maximum at 74,600.00 and enters CPP2 band above 74,600.00"
+      },
+      "cppYampe2026": {
+        "field": "pensionableEarningsCad",
+        "outputId": "isAtYampeMax",
+        "evaluationDate": "2026-06-01",
+        "before": ["84999.99", false],
+        "at": ["85000.00", true],
+        "after": ["85000.01", true],
+        "basis": "CRA 2026 YAMPE ceiling C$85,000.00: reaches CPP2 maximum (C$416.00 employee / C$832.00 self-employed) at 85,000.00"
+      },
+      "oasThreshold2026": {
+        "field": "netWorldIncomeCad",
+        "outputId": "hasOasClawback",
+        "evaluationDate": "2026-06-01",
+        "before": ["95322.99", false],
+        "at": ["95323.00", false],
+        "after": ["95323.01", true],
+        "basis": "Service Canada 2026 OAS recovery tax threshold C$95,323.00: <= 95,323.00 pays C$0 clawback; > 95,323.00 triggers 15% recovery"
+      }
+    }
+  },
+  "cases": [
+    ["O01", "LAW-SPEC Case 1: Earnings C$50,000 employee, Net C$100,000 (2026)", {"pensionableEarningsCad": "50000.00"}, {"cpp1PensionableCad": 4650000, "cpp2PensionableCad": 0, "cpp1Cad": 276675, "cpp2Cad": 0, "totalCppCad": 276675, "employerCppMatchCad": 276675, "oasThresholdCad": 9532300, "oasExcessIncomeCad": 467700, "oasClawbackCad": 70155, "oasClawbackMonthlyCad": 5846, "combinedCppAndOasCad": 346830, "isAtYmpeMax": false, "isAtYampeMax": false, "hasOasClawback": true}, "(50000-3500)*5.95%=2766.75; CPP2=0; OAS (100000-95323)*15%=701.55"],
+    ["O02", "LAW-SPEC Case 2 & Default: Exact 2026 YMPE C$74,600 employee", {}, {"cpp1PensionableCad": 7110000, "cpp2PensionableCad": 0, "cpp1Cad": 423045, "cpp2Cad": 0, "totalCppCad": 423045, "employerCppMatchCad": 423045, "oasThresholdCad": 9532300, "oasExcessIncomeCad": 467700, "oasClawbackCad": 70155, "oasClawbackMonthlyCad": 5846, "combinedCppAndOasCad": 493200, "isAtYmpeMax": true, "isAtYampeMax": false, "hasOasClawback": true}, "(74600-3500)*5.95%=4230.45 max CPP1; CPP2=0; OAS=701.55"],
+    ["O03", "LAW-SPEC Case 3: Exact 2026 YAMPE C$85,000 employee", {"pensionableEarningsCad": "85000.00"}, {"cpp1PensionableCad": 7110000, "cpp2PensionableCad": 1040000, "cpp1Cad": 423045, "cpp2Cad": 41600, "totalCppCad": 464645, "employerCppMatchCad": 464645, "oasClawbackCad": 70155, "combinedCppAndOasCad": 534800, "isAtYmpeMax": true, "isAtYampeMax": true, "hasOasClawback": true}, "CPP1=4230.45 + CPP2 (85000-74600)*4%=416.00 -> totalCpp=4646.45"],
+    ["O04", "LAW-SPEC Case 4: Net income C$115,323 (+20k over 2026 OAS threshold)", {"netWorldIncomeCad": "115323.00"}, {"cpp1Cad": 423045, "cpp2Cad": 0, "totalCppCad": 423045, "oasExcessIncomeCad": 2000000, "oasClawbackCad": 300000, "oasClawbackMonthlyCad": 25000, "combinedCppAndOasCad": 723045, "hasOasClawback": true}, "(115323-95323)*15%=3000.00/yr (250.00/mo)"],
+    ["O05", "LAW-SPEC Case 5: Net income C$90,000 <= C$95,323 -> OAS clawback C$0", {"netWorldIncomeCad": "90000.00"}, {"cpp1Cad": 423045, "cpp2Cad": 0, "totalCppCad": 423045, "oasExcessIncomeCad": 0, "oasClawbackCad": 0, "oasClawbackMonthlyCad": 0, "combinedCppAndOasCad": 423045, "hasOasClawback": false}, "90000 <= 95323 -> OAS clawback = 0"],
+    ["O06", "Zero earnings and zero net world income", {"pensionableEarningsCad": "0.00", "netWorldIncomeCad": "0.00"}, {"cpp1PensionableCad": 0, "cpp2PensionableCad": 0, "cpp1Cad": 0, "cpp2Cad": 0, "totalCppCad": 0, "employerCppMatchCad": 0, "oasExcessIncomeCad": 0, "oasClawbackCad": 0, "oasClawbackMonthlyCad": 0, "combinedCppAndOasCad": 0, "isAtYmpeMax": false, "isAtYampeMax": false, "hasOasClawback": false}, "All zero inputs produce zero contributions and zero clawback"],
+    ["O07", "Earnings C$3,499.99 just below basic exemption", {"pensionableEarningsCad": "3499.99", "netWorldIncomeCad": "3499.99"}, {"cpp1PensionableCad": 0, "cpp1Cad": 0, "cpp2Cad": 0, "totalCppCad": 0, "oasClawbackCad": 0}, "3499.99 < 3500 exemption -> CPP1=0"],
+    ["O08", "Earnings exact basic exemption C$3,500.00", {"pensionableEarningsCad": "3500.00", "netWorldIncomeCad": "3500.00"}, {"cpp1PensionableCad": 0, "cpp1Cad": 0, "cpp2Cad": 0, "totalCppCad": 0, "oasClawbackCad": 0}, "3500.00 - 3500.00 = 0 -> CPP1=0"],
+    ["O09", "Earnings C$3,500.01 (1 cent above exemption, rounds to 0)", {"pensionableEarningsCad": "3500.01", "netWorldIncomeCad": "3500.01"}, {"cpp1PensionableCad": 1, "cpp1Cad": 0, "totalCppCad": 0}, "1 cent * 5.95% = 0.0595 cents -> HALF_UP 0"],
+    ["O10", "Earnings C$3,501.00 ($1 above exemption)", {"pensionableEarningsCad": "3501.00", "netWorldIncomeCad": "3501.00"}, {"cpp1PensionableCad": 100, "cpp1Cad": 6, "totalCppCad": 6}, "100 cents * 5.95% = 5.95 cents -> HALF_UP 6 cents"],
+    ["O11", "Earnings C$3,510.00 HALF_UP midpoint check (59.5 -> 60 cents)", {"pensionableEarningsCad": "3510.00", "netWorldIncomeCad": "3510.00"}, {"cpp1PensionableCad": 1000, "cpp1Cad": 60, "totalCppCad": 60}, "1000 cents * 5.95% = 59.5 cents -> HALF_UP 60 cents"],
+    ["O12", "Earnings C$20,000.00 employee", {"pensionableEarningsCad": "20000.00", "netWorldIncomeCad": "20000.00"}, {"cpp1PensionableCad": 1650000, "cpp1Cad": 98175, "cpp2Cad": 0, "totalCppCad": 98175, "oasClawbackCad": 0}, "(20000-3500)*5.95% = 981.75"],
+    ["O13", "Earnings C$40,000.00 employee", {"pensionableEarningsCad": "40000.00", "netWorldIncomeCad": "40000.00"}, {"cpp1PensionableCad": 3650000, "cpp1Cad": 217175, "cpp2Cad": 0, "totalCppCad": 217175, "oasClawbackCad": 0}, "(40000-3500)*5.95% = 2171.75"],
+    ["O14", "Earnings C$60,000.00 employee", {"pensionableEarningsCad": "60000.00", "netWorldIncomeCad": "60000.00"}, {"cpp1PensionableCad": 5650000, "cpp1Cad": 336175, "cpp2Cad": 0, "totalCppCad": 336175, "oasClawbackCad": 0}, "(60000-3500)*5.95% = 3361.75"],
+    ["O15", "Earnings C$74,599.99 (1 cent below YMPE)", {"pensionableEarningsCad": "74599.99", "netWorldIncomeCad": "74599.99"}, {"cpp1PensionableCad": 7109999, "cpp1Cad": 423045, "cpp2Cad": 0, "totalCppCad": 423045, "isAtYmpeMax": false, "isAtYampeMax": false}, "7109999*595/10000=423044.9405 -> 423045; not at YMPE"],
+    ["O16", "Earnings C$74,599.00 ($1 below YMPE)", {"pensionableEarningsCad": "74599.00", "netWorldIncomeCad": "74599.00"}, {"cpp1PensionableCad": 7109900, "cpp1Cad": 423039, "cpp2Cad": 0, "totalCppCad": 423039, "isAtYmpeMax": false}, "7109900*595/10000=423039.05 -> 423039"],
+    ["O17", "Earnings C$74,600.01 (1 cent into CPP2 band)", {"pensionableEarningsCad": "74600.01", "netWorldIncomeCad": "74600.01"}, {"cpp1Cad": 423045, "cpp2PensionableCad": 1, "cpp2Cad": 0, "totalCppCad": 423045, "isAtYmpeMax": true, "isAtYampeMax": false}, "1 cent * 4% = 0.04 -> 0; at YMPE"],
+    ["O18", "Earnings C$74,601.00 ($1 into CPP2 band)", {"pensionableEarningsCad": "74601.00", "netWorldIncomeCad": "74601.00"}, {"cpp1Cad": 423045, "cpp2PensionableCad": 100, "cpp2Cad": 4, "totalCppCad": 423049, "isAtYmpeMax": true, "isAtYampeMax": false}, "100 cents * 4% = 4 cents; total=4230.49"],
+    ["O19", "Earnings C$80,000.00 mid CPP2 band", {"pensionableEarningsCad": "80000.00", "netWorldIncomeCad": "80000.00"}, {"cpp1Cad": 423045, "cpp2PensionableCad": 540000, "cpp2Cad": 21600, "totalCppCad": 444645, "isAtYmpeMax": true, "isAtYampeMax": false}, "(80000-74600)*4% = 216.00; total = 4446.45"],
+    ["O20", "Earnings C$84,999.00 ($1 below YAMPE)", {"pensionableEarningsCad": "84999.00", "netWorldIncomeCad": "84999.00"}, {"cpp1Cad": 423045, "cpp2PensionableCad": 1039900, "cpp2Cad": 41596, "totalCppCad": 464641, "isAtYmpeMax": true, "isAtYampeMax": false}, "10399*4% = 415.96; total = 4646.41"],
+    ["O21", "Earnings C$120,000.00 capped at YAMPE", {"pensionableEarningsCad": "120000.00", "netWorldIncomeCad": "90000.00"}, {"cpp1PensionableCad": 7110000, "cpp2PensionableCad": 1040000, "cpp1Cad": 423045, "cpp2Cad": 41600, "totalCppCad": 464645, "oasClawbackCad": 0, "isAtYmpeMax": true, "isAtYampeMax": true}, "Above 85000 capped at CPP1 4230.45 + CPP2 416.00"],
+    ["O22", "High earner C$250,000.00 earnings & net income", {"pensionableEarningsCad": "250000.00", "netWorldIncomeCad": "250000.00"}, {"cpp1Cad": 423045, "cpp2Cad": 41600, "totalCppCad": 464645, "oasExcessIncomeCad": 15467700, "oasClawbackCad": 2320155, "oasClawbackMonthlyCad": 193346, "combinedCppAndOasCad": 2784800}, "CPP capped at 4646.45; OAS (250000-95323)*15%=23201.55"],
+    ["O23", "Self-employed C$50,000.00 (11.90% CPP1)", {"pensionableEarningsCad": "50000.00", "netWorldIncomeCad": "50000.00", "contributorType": "self_employed"}, {"cpp1Cad": 553350, "cpp2Cad": 0, "totalCppCad": 553350, "employerCppMatchCad": 0, "oasClawbackCad": 0, "combinedCppAndOasCad": 553350}, "(50000-3500)*11.90%=5533.50; employerMatch=0"],
+    ["O24", "Self-employed at exact YMPE C$74,600.00", {"pensionableEarningsCad": "74600.00", "netWorldIncomeCad": "74600.00", "contributorType": "self_employed"}, {"cpp1Cad": 846090, "cpp2Cad": 0, "totalCppCad": 846090, "employerCppMatchCad": 0, "oasClawbackCad": 0}, "71100*11.90%=8460.90 max self-employed CPP1"],
+    ["O25", "Self-employed at exact YAMPE C$85,000.00", {"pensionableEarningsCad": "85000.00", "netWorldIncomeCad": "85000.00", "contributorType": "self_employed"}, {"cpp1Cad": 846090, "cpp2Cad": 83200, "totalCppCad": 929290, "employerCppMatchCad": 0, "oasClawbackCad": 0}, "CPP1 8460.90 + CPP2 10400*8%=832.00 -> 9292.90"],
+    ["O26", "Self-employed high earner C$150,000.00", {"pensionableEarningsCad": "150000.00", "netWorldIncomeCad": "150000.00", "contributorType": "self_employed"}, {"cpp1Cad": 846090, "cpp2Cad": 83200, "totalCppCad": 929290, "employerCppMatchCad": 0, "oasExcessIncomeCad": 5467700, "oasClawbackCad": 820155, "oasClawbackMonthlyCad": 68346, "combinedCppAndOasCad": 1749445}, "Self-emp max CPP 9292.90 + OAS (150000-95323)*15%=8201.55"],
+    ["O27", "OAS 2026 exact threshold C$95,323.00", {"netWorldIncomeCad": "95323.00"}, {"oasThresholdCad": 9532300, "oasExcessIncomeCad": 0, "oasClawbackCad": 0, "oasClawbackMonthlyCad": 0, "hasOasClawback": false}, "Exact 2026 threshold -> 0 clawback"],
+    ["O28", "OAS 2026 threshold + $1 (C$95,324.00)", {"netWorldIncomeCad": "95324.00"}, {"oasExcessIncomeCad": 100, "oasClawbackCad": 15, "oasClawbackMonthlyCad": 1, "hasOasClawback": true}, "$1 excess * 15% = C$0.15/yr, C$0.01/mo"],
+    ["O29", "OAS 2026 threshold + $0.10 HALF_UP check (1.5 -> 2 cents)", {"netWorldIncomeCad": "95323.10"}, {"oasExcessIncomeCad": 10, "oasClawbackCad": 2, "oasClawbackMonthlyCad": 0, "hasOasClawback": true}, "10 cents * 15% = 1.5 cents -> HALF_UP 2 cents"],
+    ["O30", "OAS 2026 +C$61,000 over threshold (C$156,323.00)", {"netWorldIncomeCad": "156323.00"}, {"oasExcessIncomeCad": 6100000, "oasClawbackCad": 915000, "oasClawbackMonthlyCad": 76250, "hasOasClawback": true}, "61000 * 15% = 9150.00/yr (762.50/mo)"],
+    ["O31", "OAS 2025 threshold exact C$93,454.00", {"netWorldIncomeCad": "93454.00", "oasThresholdYear": "tax_year_2025"}, {"oasThresholdCad": 9345400, "oasExcessIncomeCad": 0, "oasClawbackCad": 0, "hasOasClawback": false}, "2025 income year threshold 93454 -> 0 clawback"],
+    ["O32", "OAS 2025 threshold +C$10,000 (C$103,454.00)", {"netWorldIncomeCad": "103454.00", "oasThresholdYear": "tax_year_2025"}, {"oasThresholdCad": 9345400, "oasExcessIncomeCad": 1000000, "oasClawbackCad": 150000, "oasClawbackMonthlyCad": 12500, "hasOasClawback": true}, "10000 * 15% = 1500.00/yr (125.00/mo)"],
+    ["O33", "OAS 2025 vs 2026 delta at C$95,323.00", {"netWorldIncomeCad": "95323.00", "oasThresholdYear": "tax_year_2025"}, {"oasThresholdCad": 9345400, "oasExcessIncomeCad": 186900, "oasClawbackCad": 28035, "oasClawbackMonthlyCad": 2336, "hasOasClawback": true}, "(95323-93454)*15%=280.35 in 2025 vs 0 in 2026"],
+    ["O34", "Retiree with C$0 pensionable earnings & C$120,000.00 net income", {"pensionableEarningsCad": "0.00", "netWorldIncomeCad": "120000.00"}, {"cpp1Cad": 0, "cpp2Cad": 0, "totalCppCad": 0, "employerCppMatchCad": 0, "oasExcessIncomeCad": 2467700, "oasClawbackCad": 370155, "oasClawbackMonthlyCad": 30846, "combinedCppAndOasCad": 370155, "isAtYmpeMax": false, "isAtYampeMax": false, "hasOasClawback": true}, "CPP=0; OAS (120000-95323)*15%=3701.55 (308.46/mo)"]
+  ]
+}

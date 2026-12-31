@@ -1,609 +1,460 @@
 'use strict';
 
-const el = id => document.getElementById(id);
-const langStorageKey = 'ca-cpp-oas.language';
-const stateStorageKey = 'ca-cpp-oas.state.v1';
-const SCHEMA_VERSION = 1;
+(() => {
+  const calc = globalThis.caCppOasCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-// Official Service Canada & CRA constants (verified 2026)
-const CPP_2026_MAX = 1507.65;
-const CPP_2026_AVG = 858.34;
-const OAS_MONTHLY = { 65: 762.50, 75: 838.75 }; // Q4 2026 Service Canada maximums
-const OAS_THRESHOLDS = { 2026: 95323, 2025: 93454 }; // CRA Line 23400 recovery thresholds
-const OAS_CLAWBACK_RATE = 0.15;
-const NEAR_THRESHOLD_BAND = 5000;
-
-const DEFAULTS = Object.freeze({
-  schemaVersion: SCHEMA_VERSION,
-  cpp65: CPP_2026_MAX,
-  otherIncome: 75000,
-  horizonAge: 85,
-  oasBracket: 65,
-  taxYear: 2026,
-  inspectAge: 85
-});
-
-const language = el('language');
-const dialog = document.querySelector('dialog');
-const toast = el('toast');
-let toastTimer = 0;
-
-function showToast(message, durationMs = 1800) {
-  if (!toast) return;
-  clearTimeout(toastTimer);
-  toast.textContent = String(message ?? '');
-  if (typeof toast.showPopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    try { toast.showPopover(); } catch {}
-  }
-  toast.classList.add('show');
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('show');
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
-  }, durationMs);
-}
-
-let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
-el('version').textContent = RELEASE;
-language.add(new Option('', 'auto'));
-for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
-
-function currentLang() {
-  return choice || detectLanguage(navigator.languages, navigator.language);
-}
-
-function clamp(num, min, max, fallback) {
-  const n = Number(num);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
-function normalizeState(raw) {
-  const input = raw && typeof raw === 'object' ? raw : {};
-  const horizonAge = Math.round(clamp(input.horizonAge, 70, 100, DEFAULTS.horizonAge));
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    cpp65: Math.round(clamp(input.cpp65, 0, 3000, DEFAULTS.cpp65) * 100) / 100,
-    otherIncome: Math.round(clamp(input.otherIncome, 0, 500000, DEFAULTS.otherIncome)),
-    horizonAge,
-    oasBracket: Number(input.oasBracket) === 75 ? 75 : 65,
-    taxYear: Number(input.taxYear) === 2025 ? 2025 : 2026,
-    inspectAge: Math.round(clamp(input.inspectAge ?? horizonAge, 60, 95, horizonAge))
-  };
-}
-
-function loadInitialState() {
-  let saved = null;
-  try {
-    const raw = localStorage.getItem(stateStorageKey);
-    if (raw) saved = JSON.parse(raw);
-  } catch {}
-  const base = normalizeState(saved);
-  if (location.hash && location.hash.length > 1) {
-    const params = new URLSearchParams(location.hash.slice(1));
-    const patch = { ...base };
-    if (params.has('cpp')) patch.cpp65 = params.get('cpp');
-    if (params.has('inc')) patch.otherIncome = params.get('inc');
-    if (params.has('age')) {
-      patch.horizonAge = params.get('age');
-      patch.inspectAge = params.get('age');
-    }
-    if (params.has('oas')) patch.oasBracket = params.get('oas');
-    if (params.has('yr')) patch.taxYear = params.get('yr');
-    return normalizeState(patch);
-  }
-  return base;
-}
-
-let state = loadInitialState();
-let undoSnapshot = null;
-
-function saveState() {
-  try {
-    localStorage.setItem(stateStorageKey, JSON.stringify(state));
-  } catch {}
-}
-
-function fmtMoney(amount, decimals = 0) {
-  const code = currentLang();
-  const locale = code === 'fr' ? 'fr-CA' : 'en-CA';
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'CAD',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals
-  }).format(amount);
-}
-
-function fmtTpl(template, vars) {
-  return String(template).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
-}
-
-function renderBoldText(node, text) {
-  node.replaceChildren();
-  const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
-  for (const part of parts) {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      const strong = document.createElement('strong');
-      strong.textContent = part.slice(2, -2);
-      node.append(strong);
-    } else if (part) {
-      node.append(document.createTextNode(part));
-    }
-  }
-}
-
-function cppFactor(startAge) {
-  if (startAge < 65) return 1 - (65 - startAge) * 12 * 0.006;
-  if (startAge > 65) return 1 + (startAge - 65) * 12 * 0.007;
-  return 1;
-}
-
-function computeScenario(startAge) {
-  const factor = cppFactor(startAge);
-  const monthlyCpp = state.cpp65 * factor;
-  const annualCpp = monthlyCpp * 12;
-  const grossOasAnnual = OAS_MONTHLY[state.oasBracket] * 12;
-  const threshold = OAS_THRESHOLDS[state.taxYear];
-  const ceiling = threshold + grossOasAnnual / OAS_CLAWBACK_RATE;
-  const line23400 = state.otherIncome + annualCpp + grossOasAnnual;
-  const excess = Math.max(0, line23400 - threshold);
-  const clawbackAnnual = Math.min(grossOasAnnual, excess * OAS_CLAWBACK_RATE);
-  const netOasAnnual = grossOasAnnual - clawbackAnnual;
-  const cumAtHorizon = Math.max(0, state.horizonAge - startAge) * 12 * monthlyCpp;
-  let status = 'safe';
-  if (clawbackAnnual >= grossOasAnnual - 0.5) status = 'full';
-  else if (clawbackAnnual > 0.5) status = 'clawback';
-  else if (threshold - line23400 <= NEAR_THRESHOLD_BAND) status = 'near';
-
-  return {
-    startAge,
-    factor,
-    monthlyCpp,
-    annualCpp,
-    grossOasAnnual,
-    threshold,
-    ceiling,
-    line23400,
-    clawbackAnnual,
-    netOasAnnual,
-    cumAtHorizon,
-    status
-  };
-}
-
-function renderChart(scenarios) {
-  const svg = el('breakevenSvg');
-  if (!svg) return;
-  const ns = 'http://www.w3.org/2000/svg';
-  const W = 680, H = 310;
-  const pad = { top: 20, right: 24, bottom: 40, left: 74 };
-  const plotW = W - pad.left - pad.right;
-  const plotH = H - pad.top - pad.bottom;
-  const minAge = 60, maxAge = 95;
-  const xOf = age => pad.left + ((age - minAge) / (maxAge - minAge)) * plotW;
-
-  const maxCum = Math.max(
-    10000,
-    ...scenarios.map(s => Math.max(0, maxAge - s.startAge) * 12 * s.monthlyCpp)
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
   );
-  const niceStep = Math.pow(10, Math.floor(Math.log10(maxCum / 4)));
-  const yMax = Math.ceil((maxCum * 1.08) / niceStep) * niceStep;
-  const yOf = val => pad.top + plotH - (val / yMax) * plotH;
 
-  const mk = (tag, attrs = {}, text = '') => {
-    const node = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-    if (text) node.textContent = text;
-    return node;
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
+  }
+
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
+      }
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
   };
 
-  svg.replaceChildren();
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'en';
+  let runtime = createDefaultState();
+  let drafts = {};
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
 
-  // Horizontal grid + Y labels
-  const ticks = 4;
-  for (let i = 0; i <= ticks; i++) {
-    const val = (yMax / ticks) * i;
-    const y = yOf(val);
-    svg.append(mk('line', {
-      x1: pad.left, y1: y, x2: W - pad.right, y2: y,
-      stroke: i === 0 ? '#b7b3a6' : '#e2dfd5', 'stroke-width': 1
-    }));
-    const label = val >= 1000 ? '$' + Math.round(val / 1000) + 'k' : '$0';
-    svg.append(mk('text', {
-      x: pad.left - 8, y: y + 4, 'text-anchor': 'end',
-      fill: '#59655c', 'font-size': 11, 'font-family': 'system-ui, sans-serif'
-    }, label));
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m.en || {};
   }
 
-  // X ticks (every 5 years)
-  for (let age = 60; age <= 95; age += 5) {
-    const x = xOf(age);
-    svg.append(mk('line', {
-      x1: x, y1: pad.top, x2: x, y2: pad.top + plotH,
-      stroke: '#ece9de', 'stroke-width': 1
-    }));
-    svg.append(mk('text', {
-      x, y: H - 14, 'text-anchor': 'middle',
-      fill: '#59655c', 'font-size': 11, 'font-family': 'system-ui, sans-serif'
-    }, String(age)));
+  function formatCadCents(cents) {
+    const n = Number(cents);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-C$' : 'C$') + grouped + '.' + rem;
   }
 
-  // Horizon vertical line
-  const hx = xOf(clamp(state.horizonAge, minAge, maxAge, 85));
-  svg.append(mk('line', {
-    x1: hx, y1: pad.top, x2: hx, y2: pad.top + plotH,
-    stroke: '#2c382f', 'stroke-width': 1.5, 'stroke-dasharray': '4 4', opacity: 0.55
-  }));
-  svg.append(mk('text', {
-    x: hx, y: pad.top - 5, 'text-anchor': 'middle',
-    fill: '#2c382f', 'font-size': 11, 'font-weight': 700, 'font-family': 'system-ui, sans-serif'
-  }, String(state.horizonAge)));
+  function setLang(lang, persist = true) {
+    currentLang = (lang === 'fr' || lang === 'zh-TW') ? lang : 'en';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
+    });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
+  }
 
-  // Inspect marker line
-  const ix = xOf(clamp(state.inspectAge, minAge, maxAge, 85));
-  svg.append(mk('line', {
-    x1: ix, y1: pad.top, x2: ix, y2: pad.top + plotH,
-    stroke: '#2e5a44', 'stroke-width': 1.5, opacity: 0.35
-  }));
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
 
-  // Cumulative curves for 60, 65, 70
-  const colors = { 60: '#b55d35', 65: '#385266', 70: '#2e5a44' };
-  const dashes = { 60: '7 4', 65: 'none', 70: 'none' };
-  for (const s of scenarios) {
-    const pts = [];
-    for (let age = minAge; age <= maxAge; age++) {
-      const val = Math.max(0, age - s.startAge) * 12 * s.monthlyCpp;
-      pts.push(xOf(age).toFixed(1) + ',' + yOf(val).toFixed(1));
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
     }
-    svg.append(mk('polyline', {
-      fill: 'none',
-      stroke: colors[s.startAge],
-      'stroke-width': s.startAge === 70 ? 3 : 2.5,
-      'stroke-dasharray': dashes[s.startAge],
-      points: pts.join(' ')
-    }));
 
-    const iyVal = Math.max(0, state.inspectAge - s.startAge) * 12 * s.monthlyCpp;
-    svg.append(mk('circle', {
-      cx: ix, cy: yOf(iyVal), r: 4.5,
-      fill: colors[s.startAge], stroke: '#fffef9', 'stroke-width': 1.5
-    }));
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
+
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
+
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
+    }
   }
 
-  // Crossover dots (only meaningful when cpp65 > 0)
-  if (state.cpp65 > 0) {
-    const crossovers = [
-      { age: 73 + 10 / 12, label: '73.9', s: scenarios[0] },
-      { age: 78 + 2.46 / 12, label: '78.2', s: scenarios[0] },
-      { age: 81 + 10.86 / 12, label: '81.9', s: scenarios[1] }
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
+
+    syncInputsToDom();
+    renderAlerts();
+
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msCppVal', 'msOasVal', 'msCombinedVal',
+      'kpiTotalCppVal', 'kpiOasAnnualVal', 'kpiOasMonthlyVal', 'kpiCombinedVal',
+      'rowCpp1EarningsVal', 'rowCpp1ContribVal', 'rowCpp2EarningsVal', 'rowCpp2ContribVal',
+      'rowTotalCppVal', 'rowEmployerMatchVal', 'rowOasThresholdVal', 'rowOasExcessVal',
+      'rowOasAnnualVal', 'rowOasMonthlyVal', 'rowCombinedVal'
     ];
-    for (const c of crossovers) {
-      const val = (c.age - c.s.startAge) * 12 * c.s.monthlyCpp;
-      const cx = xOf(c.age);
-      const cy = yOf(val);
-      svg.append(mk('circle', {
-        cx, cy, r: 5, fill: '#fffef9', stroke: '#2c382f', 'stroke-width': 2
-      }));
-      svg.append(mk('text', {
-        x: cx, y: cy - 10, 'text-anchor': 'middle',
-        fill: '#2c382f', 'font-size': 10.5, 'font-weight': 700, 'font-family': 'system-ui, sans-serif'
-      }, c.label));
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
+    }
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    setText('msCppVal', formatCadCents(res.totalCppCad));
+    setText('msOasVal', formatCadCents(res.oasClawbackCad));
+    setText('msCombinedVal', formatCadCents(res.combinedCppAndOasCad));
+
+    setText('kpiTotalCppVal', formatCadCents(res.totalCppCad));
+    setText('kpiOasAnnualVal', formatCadCents(res.oasClawbackCad));
+    setText('kpiOasMonthlyVal', formatCadCents(res.oasClawbackMonthlyCad));
+    setText('kpiCombinedVal', formatCadCents(res.combinedCppAndOasCad));
+
+    setText('rowCpp1EarningsVal', formatCadCents(res.cpp1PensionableCad));
+    setText('rowCpp1ContribVal', formatCadCents(res.cpp1Cad));
+    setText('rowCpp2EarningsVal', formatCadCents(res.cpp2PensionableCad));
+    setText('rowCpp2ContribVal', formatCadCents(res.cpp2Cad));
+    setText('rowTotalCppVal', formatCadCents(res.totalCppCad));
+    setText('rowEmployerMatchVal', formatCadCents(res.employerCppMatchCad));
+    setText('rowOasThresholdVal', formatCadCents(res.oasThresholdCad));
+    setText('rowOasExcessVal', formatCadCents(res.oasExcessIncomeCad));
+    setText('rowOasAnnualVal', formatCadCents(res.oasClawbackCad));
+    setText('rowOasMonthlyVal', formatCadCents(res.oasClawbackMonthlyCad));
+    setText('rowCombinedVal', formatCadCents(res.combinedCppAndOasCad));
+
+    let bannerCls = res.hasOasClawback ? 'status-warn' : 'status-ok';
+    let bannerMsg = res.hasOasClawback ? d.stClawbackActive : d.stNoClawback;
+    if (res.isAtYampeMax) bannerMsg += d.stYampeMaxSuffix;
+    else if (res.isAtYmpeMax) bannerMsg += d.stYmpeMaxSuffix;
+
+    if (statusEl) {
+      statusEl.className = 'status-banner ' + bannerCls;
+      statusEl.textContent = bannerMsg;
     }
   }
-}
 
-function render() {
-  const t = messages[currentLang()];
-  const scenarios = [60, 65, 70].map(computeScenario);
-  const threshold = OAS_THRESHOLDS[state.taxYear];
-  const grossOasAnnual = OAS_MONTHLY[state.oasBracket] * 12;
-  const ceiling = threshold + grossOasAnnual / OAS_CLAWBACK_RATE;
-
-  // Sync input controls
-  el('cppInput').value = String(state.cpp65);
-  el('cppRange').value = String(Math.min(2000, state.cpp65));
-  el('incomeInput').value = String(state.otherIncome);
-  el('incomeRange').value = String(Math.min(200000, state.otherIncome));
-  el('horizonRange').value = String(state.horizonAge);
-  el('horizonOut').textContent = String(state.horizonAge);
-  el('inspectRange').value = String(state.inspectAge);
-
-  // Preset highlights
-  el('presetAvg').classList.toggle('active', Math.abs(state.cpp65 - CPP_2026_AVG) < 0.05);
-  el('preset1200').classList.toggle('active', Math.abs(state.cpp65 - 1200) < 0.05);
-  el('presetMax').classList.toggle('active', Math.abs(state.cpp65 - CPP_2026_MAX) < 0.05);
-  el('inc40k').classList.toggle('active', state.otherIncome === 40000);
-  el('inc75k').classList.toggle('active', state.otherIncome === 75000);
-  el('inc95k').classList.toggle('active', state.otherIncome === 95000);
-
-  // Segmented buttons
-  el('oas65Btn').classList.toggle('active', state.oasBracket === 65);
-  el('oas65Btn').setAttribute('aria-pressed', String(state.oasBracket === 65));
-  el('oas75Btn').classList.toggle('active', state.oasBracket === 75);
-  el('oas75Btn').setAttribute('aria-pressed', String(state.oasBracket === 75));
-  el('yr2026Btn').classList.toggle('active', state.taxYear === 2026);
-  el('yr2026Btn').setAttribute('aria-pressed', String(state.taxYear === 2026));
-  el('yr2025Btn').classList.toggle('active', state.taxYear === 2025);
-  el('yr2025Btn').setAttribute('aria-pressed', String(state.taxYear === 2025));
-
-  // Clawback banner & meters
-  el('thresholdMeta').textContent = fmtTpl(t.thresholdMeterLabel, {
-    threshold: fmtMoney(threshold),
-    ceiling: fmtMoney(ceiling)
-  });
-
-  const anyClawback = scenarios.some(s => s.clawbackAnnual > 0.5);
-  const allClawback = scenarios.every(s => s.clawbackAnnual > 0.5);
-  const banner = el('clawbackBanner');
-  banner.className = 'banner ' + (allClawback ? 'danger' : anyClawback ? 'warn' : 'safe');
-  banner.textContent = fmtTpl(
-    allClawback ? t.clawbackBannerAll : anyClawback ? t.clawbackBannerWarn : t.clawbackBannerSafe,
-    { threshold: fmtMoney(threshold) }
-  );
-
-  const meters = el('clawbackMeters');
-  meters.replaceChildren();
-  const scaleMax = Math.max(ceiling * 1.05, ...scenarios.map(s => s.line23400));
-  const threshPct = Math.min(98, (threshold / scaleMax) * 100);
-  const colTitles = { 60: t.colStart60, 65: t.colStart65, 70: t.colStart70 };
-
-  for (const s of scenarios) {
-    const box = document.createElement('div');
-    box.className = 'meter-box';
-
-    const top = document.createElement('div');
-    top.className = 'meter-top';
-    const nameEl = document.createElement('span');
-    nameEl.textContent = colTitles[s.startAge];
-    const incEl = document.createElement('span');
-    incEl.textContent = fmtMoney(s.line23400);
-    top.append(nameEl, incEl);
-
-    const track = document.createElement('div');
-    track.className = 'meter-track';
-    const fill = document.createElement('div');
-    const cls = (s.status === 'clawback' || s.status === 'full') ? 'danger' : s.status === 'near' ? 'near' : 'safe';
-    fill.className = 'meter-fill ' + cls;
-    fill.style.width = Math.min(100, (s.line23400 / scaleMax) * 100).toFixed(1) + '%';
-    const marker = document.createElement('div');
-    marker.className = 'meter-thresh';
-    marker.style.left = threshPct.toFixed(1) + '%';
-    track.append(fill, marker);
-
-    const note = document.createElement('div');
-    note.className = 'meter-note ' + cls;
-    if (s.status === 'full') note.textContent = t.statusFull;
-    else if (s.status === 'clawback') note.textContent = fmtTpl(t.statusClawback, { amount: fmtMoney(s.clawbackAnnual) });
-    else if (s.status === 'near') note.textContent = fmtTpl(t.statusNear, { headroom: fmtMoney(threshold - s.line23400) });
-    else note.textContent = fmtTpl(t.statusSafe, { headroom: fmtMoney(threshold - s.line23400) });
-
-    box.append(top, track, note);
-    meters.append(box);
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
   }
 
-  // Inspect readout
-  const c60 = Math.max(0, state.inspectAge - 60) * 12 * scenarios[0].monthlyCpp;
-  const c65 = Math.max(0, state.inspectAge - 65) * 12 * scenarios[1].monthlyCpp;
-  const c70 = Math.max(0, state.inspectAge - 70) * 12 * scenarios[2].monthlyCpp;
-  el('inspectReadout').textContent = `${state.inspectAge} · 60: ${fmtMoney(c60)} · 65: ${fmtMoney(c65)} · 70: ${fmtMoney(c70)}`;
-
-  renderChart(scenarios);
-
-  // Strategy comparison cards
-  const bestCum = Math.max(...scenarios.map(s => s.cumAtHorizon));
-  const cards = el('strategyCards');
-  cards.replaceChildren();
-
-  for (const s of scenarios) {
-    const isWinner = state.cpp65 > 0 && Math.abs(s.cumAtHorizon - bestCum) < 1;
-    const card = document.createElement('article');
-    card.className = 'strat-card' + (isWinner ? ' winner' : '');
-
-    const head = document.createElement('div');
-    head.className = 'strat-head';
-    const title = document.createElement('span');
-    title.className = 'strat-title';
-    title.textContent = colTitles[s.startAge];
-    head.append(title);
-    if (isWinner) {
-      const badge = document.createElement('span');
-      badge.className = 'winner-badge';
-      badge.textContent = fmtTpl(t.winnerTag, { age: state.horizonAge });
-      head.append(badge);
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
+    } else {
+      drafts = { ...drafts, [id]: raw };
     }
-    card.append(head);
+    render();
+  }
 
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
+    return [
+      d.title,
+      `${d.lblEarnings}: C$${runtime.pensionableEarningsCad} | ${d.lblNetIncome}: C$${runtime.netWorldIncomeCad}`,
+      `${d.kpiTotalCpp}: ${formatCadCents(r.totalCppCad)} (CPP1 ${formatCadCents(r.cpp1Cad)} + CPP2 ${formatCadCents(r.cpp2Cad)}) | ${d.kpiOasAnnual}: ${formatCadCents(r.oasClawbackCad)} | ${d.kpiCombined}: ${formatCadCents(r.combinedCppAndOasCad)}`
+    ].join('\n');
+  }
+
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'fr' ? 'Poste' : 'Metric');
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'fr' ? 'Valeur' : 'Value');
     const rows = [
-      [t.monthlyCpp, fmtMoney(s.monthlyCpp, 2), ''],
-      [t.annualCpp, fmtMoney(s.annualCpp), ''],
-      [fmtTpl(t.cumAtHorizon, { age: state.horizonAge }), fmtMoney(s.cumAtHorizon), ''],
-      [t.line23400, fmtMoney(s.line23400), ''],
-      [t.oasClawback, s.clawbackAnnual > 0.5 ? '−' + fmtMoney(s.clawbackAnnual) : fmtMoney(0), s.clawbackAnnual > 0.5 ? 'danger' : 'safe'],
-      [t.netOas, fmtMoney(s.netOasAnnual), '']
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblEarnings, runtime.pensionableEarningsCad],
+      [d.lblNetIncome, runtime.netWorldIncomeCad],
+      [d.lblContributor, runtime.contributorType === 'self_employed' ? d.optSelfEmployed : d.optEmployee],
+      [d.lblOasYear, runtime.oasThresholdYear === 'tax_year_2025' ? d.optOas2025 : d.optOas2026],
+      [d.rowCpp1Earnings, formatCadCents(r.cpp1PensionableCad)],
+      [d.rowCpp1Contrib, formatCadCents(r.cpp1Cad)],
+      [d.rowCpp2Earnings, formatCadCents(r.cpp2PensionableCad)],
+      [d.rowCpp2Contrib, formatCadCents(r.cpp2Cad)],
+      [d.rowTotalCpp, formatCadCents(r.totalCppCad)],
+      [d.rowEmployerMatch, formatCadCents(r.employerCppMatchCad)],
+      [d.rowOasThreshold, formatCadCents(r.oasThresholdCad)],
+      [d.rowOasExcess, formatCadCents(r.oasExcessIncomeCad)],
+      [d.rowOasAnnual, formatCadCents(r.oasClawbackCad)],
+      [d.rowOasMonthly, formatCadCents(r.oasClawbackMonthlyCad)],
+      [d.rowCombined, formatCadCents(r.combinedCppAndOasCad)]
     ];
-    for (const [k, v, tone] of rows) {
-      const row = document.createElement('div');
-      row.className = 'strat-row';
-      const label = document.createElement('span');
-      label.textContent = k;
-      const val = document.createElement('strong');
-      if (tone) val.className = tone;
-      val.textContent = v;
-      row.append(label, val);
-      card.append(row);
-    }
-    cards.append(card);
+    shell.exportCsvFile('ca-cpp-oas-2026.csv', rows);
+    showToast(d.csvDone);
   }
 
-  el('undoBtn').hidden = !undoSnapshot;
-}
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
 
-function updateState(patch, clearUndo = true) {
-  if (clearUndo) undoSnapshot = null;
-  state = normalizeState({ ...state, ...patch });
-  saveState();
-  render();
-}
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && (savedLang.value === 'en' || savedLang.value === 'fr' || savedLang.value === 'zh-TW'))
+      ? savedLang.value
+      : 'en';
 
-function translate() {
-  const code = currentLang();
-  const t = messages[code];
-  document.documentElement.lang = code;
-  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
-  document.title = t.appTitle;
-  language.options[0].textContent = t.auto;
-  language.value = choice || 'auto';
-  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
-  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
-  renderBoldText(el('guideP1'), t.helpGuide1);
-  renderBoldText(el('guideP2'), t.helpGuide2);
-  renderBoldText(el('guideP3'), t.helpGuide3);
-  const fb = el('feedback');
-  if (fb) {
-    const ver = typeof RELEASE === 'string' ? RELEASE : '';
-    const params = new URLSearchParams({ app: 'ca-cpp-oas', v: ver, lang: code });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
+
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
+      }
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('ca-cpp-oas', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
   }
-  render();
-}
 
-language.onchange = () => {
-  choice = matchLanguage(language.value);
-  try {
-    if (choice) localStorage.setItem(langStorageKey, choice);
-    else localStorage.removeItem(langStorageKey);
-  } catch {}
-  if (location.protocol !== 'file:') {
-    const url = new URL(location.href);
-    url.searchParams.delete('lang');
-    history.replaceState(null, '', url);
-  }
-  translate();
-};
-
-window.addEventListener('languagechange', () => { if (!choice) translate(); });
-el('help').onclick = () => dialog.showModal();
-document.addEventListener('keydown', e => {
-  if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
-    if (!dialog.open) dialog.showModal();
-  }
-});
-
-// Wire interactive controls
-el('cppInput').addEventListener('input', e => {
-  const v = Number(e.target.value);
-  if (Number.isFinite(v)) updateState({ cpp65: v });
-});
-el('cppRange').addEventListener('input', e => updateState({ cpp65: Number(e.target.value) }));
-el('presetAvg').addEventListener('click', () => updateState({ cpp65: CPP_2026_AVG }));
-el('preset1200').addEventListener('click', () => updateState({ cpp65: 1200 }));
-el('presetMax').addEventListener('click', () => updateState({ cpp65: CPP_2026_MAX }));
-
-el('incomeInput').addEventListener('input', e => {
-  const v = Number(e.target.value);
-  if (Number.isFinite(v)) updateState({ otherIncome: v });
-});
-el('incomeRange').addEventListener('input', e => updateState({ otherIncome: Number(e.target.value) }));
-el('inc40k').addEventListener('click', () => updateState({ otherIncome: 40000 }));
-el('inc75k').addEventListener('click', () => updateState({ otherIncome: 75000 }));
-el('inc95k').addEventListener('click', () => updateState({ otherIncome: 95000 }));
-
-el('horizonRange').addEventListener('input', e => {
-  const age = Number(e.target.value);
-  updateState({ horizonAge: age, inspectAge: age });
-});
-el('inspectRange').addEventListener('input', e => updateState({ inspectAge: Number(e.target.value) }));
-
-el('oas65Btn').addEventListener('click', () => updateState({ oasBracket: 65 }));
-el('oas75Btn').addEventListener('click', () => updateState({ oasBracket: 75 }));
-el('yr2026Btn').addEventListener('click', () => updateState({ taxYear: 2026 }));
-el('yr2025Btn').addEventListener('click', () => updateState({ taxYear: 2025 }));
-
-// Pointer scrubbing on SVG chart
-const svgEl = el('breakevenSvg');
-let scrubbing = false;
-function scrubFromPointer(clientX) {
-  const rect = svgEl.getBoundingClientRect();
-  if (!rect.width) return;
-  const xSvg = ((clientX - rect.left) / rect.width) * 680;
-  const ratio = (xSvg - 74) / (680 - 74 - 24);
-  const age = Math.round(clamp(60 + ratio * 35, 60, 95, state.inspectAge));
-  if (age !== state.inspectAge) updateState({ inspectAge: age }, false);
-}
-svgEl.addEventListener('pointerdown', e => {
-  scrubbing = true;
-  try { svgEl.setPointerCapture(e.pointerId); } catch {}
-  scrubFromPointer(e.clientX);
-});
-svgEl.addEventListener('pointermove', e => { if (scrubbing) scrubFromPointer(e.clientX); });
-svgEl.addEventListener('pointerup', () => { scrubbing = false; });
-svgEl.addEventListener('pointercancel', () => { scrubbing = false; });
-
-el('reset').addEventListener('click', () => {
-  const t = messages[currentLang()];
-  undoSnapshot = { ...state };
-  state = { ...DEFAULTS };
-  saveState();
-  render();
-  showToast(t.resetDone, 3600);
-});
-
-el('undoBtn').addEventListener('click', () => {
-  if (!undoSnapshot) return;
-  const t = messages[currentLang()];
-  state = normalizeState(undoSnapshot);
-  undoSnapshot = null;
-  saveState();
-  render();
-  showToast(t.undoDone);
-});
-
-el('shareBtn').addEventListener('click', async () => {
-  const t = messages[currentLang()];
-  const scenarios = [60, 65, 70].map(computeScenario);
-  const best = scenarios.reduce((a, b) => (b.cumAtHorizon > a.cumAtHorizon ? b : a));
-  const threshold = OAS_THRESHOLDS[state.taxYear];
-  const hash = new URLSearchParams({
-    cpp: String(state.cpp65),
-    inc: String(state.otherIncome),
-    age: String(state.horizonAge),
-    oas: String(state.oasBracket),
-    yr: String(state.taxYear)
-  }).toString();
-  const base = location.protocol === 'file:' ? 'https://peterkuo.github.io/ca-cpp-oas/' : location.origin + location.pathname;
-  const url = base + '#' + hash;
-  const summary = [
-    t.appTitle,
-    `CPP @65: ${fmtMoney(state.cpp65, 2)}/mo · Other income: ${fmtMoney(state.otherIncome)}/yr · Horizon: ${state.horizonAge}`,
-    `Best cumulative CPP at ${state.horizonAge}: Start ${best.startAge} (${fmtMoney(best.cumAtHorizon)})`,
-    `OAS clawback (${fmtMoney(threshold)}): 60 -> ${fmtMoney(scenarios[0].clawbackAnnual)}/yr | 65 -> ${fmtMoney(scenarios[1].clawbackAnnual)}/yr | 70 -> ${fmtMoney(scenarios[2].clawbackAnnual)}/yr`,
-    url
-  ].join('\n');
-
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: t.appTitle, text: summary, url });
-      showToast(t.sharedDone);
-      return;
-    } catch (err) {
-      if (err?.name === 'AbortError') return;
-    }
-  }
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(summary);
-      showToast(t.sharedCopied);
-      return;
-    }
-  } catch {}
-  if (location.protocol !== 'file:') {
-    try { history.replaceState(null, '', '#' + hash); } catch {}
-  }
-  showToast(t.sharedCopied);
-});
-
-translate();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

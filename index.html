@@ -1,22 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Canada CPP 60/65/70 breakeven calculator and 15% OAS clawback monitor. 100% local, offline-ready, no uploads.">
+  <meta name="theme-color" content="#b91c1c">
+  <meta name="description" content="Calculate 2026 Canada CPP1/CPP2 payroll contributions (YMPE C$74,600 @ 5.95%, YAMPE C$85,000 @ 4.00%, employee or self-employed) and 15% OAS recovery tax clawback above C$95,323 (2026) or C$93,454 (2025) offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="CPP 60/65/70 &amp; OAS Clawback (Canada)">
-  <meta property="og:description" content="Compare cumulative CPP payouts for starting at 60, 65, or 70 and check CRA Line 23400 15% OAS recovery tax thresholds.">
-  <title>CPP 60/65/70 &amp; OAS Clawback (Canada)</title>
+  <meta property="og:title" content="CPP &amp; OAS Clawback (Canada)">
+  <meta property="og:description" content="Offline 2026 Canada CPP1/CPP2 contributions (YMPE C$74,600, YAMPE C$85,000) and 15% OAS recovery tax clawback calculator.">
+  <title>Canada 2026 CPP1/CPP2 &amp; OAS Clawback Calc</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://taione.goatcounter.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/app-192.png">
+  <link rel="icon" href="./icons/app-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-shell.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,186 +29,189 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
+  <a class="skip-link" href="#main" data-text="skipToMain">Skip to calculator</a>
+  <main id="main">
     <header class="topbar">
-      <div class="title-wrap">
-        <strong data-text="appTitle">CPP 60/65/70 &amp; OAS Clawback</strong>
-        <span class="meta-line" dir="ltr">
-          <span class="region-tag">CA</span>
-          <span id="version">v001</span><span> · Beta</span>
-          <span class="byline">by TaiOne</span>
-        </span>
+      <div class="brand">
+        <div class="title-row">
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <path d="M12 5.5l1.6 3.3 3.2-1.1-1.3 3.1 2.5 1.4-2.8 1.3.4 2.2-3.6-.8v3.6h-0.01M12 5.5l-1.6 3.3-3.2-1.1 1.3 3.1L6 12.2l2.8 1.3-.4 2.2 3.6-.8" fill="none"></path>
+          </svg>
+          <strong data-text="appName">Canada CPP1/CPP2 &amp; OAS 2026</strong>
+        </div>
+        <span class="sub" data-text="appSub">YMPE C$74,600 (5.95%) · YAMPE C$85,000 (4%) · OAS 15% &gt; C$95,323</span>
       </div>
-      <div class="top-controls">
-        <select id="language" aria-label="Language"></select>
-        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      <div class="top-actions">
+        <label class="sr-only" for="langSelect" data-text="langLabel">Language</label>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="en" selected>EN</option>
+          <option value="fr">FR</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+        <a id="offline" class="btn-ghost" href="./offline.html" download="ca-cpp-oas-offline.html" data-text="offlineSave" data-title="offlineTitle">Offline version</a>
+        <button id="aboutBtn" type="button" class="btn-ghost" data-text="about">About</button>
       </div>
     </header>
 
-    <p class="region-note" data-text="regionNote"></p>
+    <div class="law-banner" role="note">
+      <span class="law-pill" data-text="lawBadge">CRA &amp; Service Canada 2026 · Exemption C$3,500 · YMPE C$74,600 (5.95%) · YAMPE C$85,000 (4.00%) · OAS 15% &gt; C$95,323</span>
+    </div>
 
-    <section class="card inputs-card" aria-labelledby="inputsHeading">
-      <h1 id="inputsHeading" class="sr-only" data-text="inputsTitle">Retirement inputs</h1>
-      <div class="inputs-grid">
-        <div class="field">
-          <div class="field-head">
-            <label for="cppInput" data-text="cppLabel"></label>
-            <div class="num-wrap">
-              <span class="currency" aria-hidden="true">$</span>
-              <input id="cppInput" type="number" min="0" max="3000" step="0.01" inputmode="decimal" value="1507.65">
-            </div>
-          </div>
-          <input id="cppRange" type="range" min="0" max="2000" step="5" value="1507.65" aria-label="Monthly CPP at age 65 slider">
-          <div class="presets" role="group" aria-label="CPP presets">
-            <button id="presetAvg" type="button" class="chip" data-text="presetAvg"></button>
-            <button id="preset1200" type="button" class="chip" data-text="preset1200"></button>
-            <button id="presetMax" type="button" class="chip" data-text="presetMax"></button>
-          </div>
-          <p class="hint" data-text="cppHint"></p>
-        </div>
+    <div id="alertHost" class="alert-host" aria-live="polite"></div>
 
-        <div class="field">
-          <div class="field-head">
-            <label for="incomeInput" data-text="incomeLabel"></label>
-            <div class="num-wrap">
-              <span class="currency" aria-hidden="true">$</span>
-              <input id="incomeInput" type="number" min="0" max="500000" step="500" inputmode="numeric" value="75000">
-            </div>
-          </div>
-          <input id="incomeRange" type="range" min="0" max="200000" step="1000" value="75000" aria-label="Other annual taxable income slider">
-          <div class="presets" role="group" aria-label="Income presets">
-            <button id="inc40k" type="button" class="chip">$40,000</button>
-            <button id="inc75k" type="button" class="chip">$75,000</button>
-            <button id="inc95k" type="button" class="chip">$95,000</button>
-          </div>
-          <p class="hint" data-text="incomeHint"></p>
-        </div>
-      </div>
-
-      <div class="options-row">
-        <div class="field compact">
-          <div class="field-head">
-            <label for="horizonRange" data-text="horizonLabel"></label>
-            <output id="horizonOut" class="num-pill" dir="ltr">85</output>
-          </div>
-          <input id="horizonRange" type="range" min="70" max="100" step="1" value="85">
-        </div>
-
-        <div class="field compact">
-          <span class="sub-label" data-text="oasBracketLabel"></span>
-          <div class="seg" role="group" aria-label="OAS monthly base">
-            <button id="oas65Btn" type="button" class="seg-btn active" data-text="oas65" aria-pressed="true"></button>
-            <button id="oas75Btn" type="button" class="seg-btn" data-text="oas75" aria-pressed="false"></button>
-          </div>
-        </div>
-
-        <div class="field compact">
-          <span class="sub-label" data-text="taxYearLabel"></span>
-          <div class="seg" role="group" aria-label="OAS clawback threshold year">
-            <button id="yr2026Btn" type="button" class="seg-btn active" data-text="year2026" aria-pressed="true"></button>
-            <button id="yr2025Btn" type="button" class="seg-btn" data-text="year2025" aria-pressed="false"></button>
-          </div>
-        </div>
-      </div>
+    <section class="mobile-summary-strip" aria-label="Canada CPP and OAS Summary">
+      <div class="ms-item"><span data-text="msCpp">Total CPP</span><strong id="msCppVal">C$4,230.45</strong></div>
+      <div class="ms-item"><span data-text="msOas">OAS Clawback</span><strong id="msOasVal">C$701.55</strong></div>
+      <div class="ms-item"><span data-text="msCombined">CPP + OAS</span><strong id="msCombinedVal">C$4,932.00</strong></div>
     </section>
 
-    <section class="card clawback-card" aria-labelledby="clawbackHeading">
-      <div class="section-head">
-        <h2 id="clawbackHeading" data-text="clawbackTitle"></h2>
-        <span id="thresholdMeta" class="muted-meta" dir="ltr"></span>
-      </div>
-      <div id="clawbackBanner" class="banner" role="status"></div>
-      <div id="clawbackMeters" class="meters"></div>
-    </section>
-
-    <section class="card chart-card" aria-labelledby="chartHeading">
-      <div class="section-head">
-        <div>
-          <h2 id="chartHeading" data-text="chartTitle"></h2>
-          <p class="hint" data-text="chartSubtitle"></p>
+    <div class="calc-grid">
+      <section class="panel inputs-panel" aria-labelledby="inputsHeading">
+        <div class="section-head">
+          <h1 id="inputsHeading" data-text="inputsHeading">Earnings &amp; Income Inputs (2026)</h1>
+          <button id="resetBtn" type="button" class="btn-sm" data-text="resetBtn">Reset</button>
         </div>
-        <div class="legend" dir="ltr">
-          <span class="leg-item leg-60"><i class="swatch s60" aria-hidden="true"></i><span data-text="legend60"></span></span>
-          <span class="leg-item leg-65"><i class="swatch s65" aria-hidden="true"></i><span data-text="legend65"></span></span>
-          <span class="leg-item leg-70"><i class="swatch s70" aria-hidden="true"></i><span data-text="legend70"></span></span>
+
+        <div class="preset-row" role="group" aria-label="Quick scenarios">
+          <button type="button" class="chip" data-preset="ympe74600" data-text="presetYmpe">YMPE C$74.6k</button>
+          <button type="button" class="chip" data-preset="yampe85000" data-text="presetYampe">YAMPE C$85k</button>
+          <button type="button" class="chip" data-preset="selfEmp85k" data-text="presetSelfEmp">Self-Emp C$85k</button>
+          <button type="button" class="chip" data-preset="retiree120k" data-text="presetRetiree">Retiree C$120k</button>
         </div>
-      </div>
 
-      <div class="chart-wrap">
-        <svg id="breakevenSvg" viewBox="0 0 680 310" role="img" aria-label="Cumulative CPP payout breakeven chart"></svg>
-      </div>
-
-      <div class="inspect-bar">
-        <label for="inspectRange" data-text="inspectAgeLabel"></label>
-        <input id="inspectRange" type="range" min="60" max="95" step="1" value="85">
-        <output id="inspectReadout" class="inspect-readout" dir="ltr"></output>
-      </div>
-
-      <div class="crossover-pills" dir="ltr">
-        <span class="cross-pill" data-text="cross65v60"></span>
-        <span class="cross-pill" data-text="cross70v60"></span>
-        <span class="cross-pill" data-text="cross70v65"></span>
-      </div>
-    </section>
-
-    <section class="card summary-card" aria-labelledby="cardsHeading">
-      <div class="section-head">
-        <h2 id="cardsHeading" data-text="cardsTitle"></h2>
-        <div class="actions-inline">
-          <button id="shareBtn" type="button" class="primary-btn" data-text="share"></button>
-          <button id="reset" type="button" class="ghost-btn" data-text="clear"></button>
-          <button id="undoBtn" type="button" class="ghost-btn" data-text="undo" hidden></button>
+        <div class="fields-grid">
+          <div class="field">
+            <label for="pensionableEarningsCad" data-text="lblEarnings">Annual Pensionable Earnings (CAD)</label>
+            <input id="pensionableEarningsCad" name="pensionableEarningsCad" type="text" inputmode="decimal" autocomplete="off" value="74600.00">
+            <small class="hint" data-text="hintEarnings">Employment or self-employment earnings (0–10,000,000 CAD, ungrouped). Exemption C$3,500; YMPE C$74,600; YAMPE C$85,000.</small>
+          </div>
+          <div class="field">
+            <label for="netWorldIncomeCad" data-text="lblNetIncome">Net World Income — Line 23400 (CAD)</label>
+            <input id="netWorldIncomeCad" name="netWorldIncomeCad" type="text" inputmode="decimal" autocomplete="off" value="100000.00">
+            <small class="hint" data-text="hintNetIncome">Annual net world income for 15% OAS recovery tax (clawback) above C$95,323 (2026) or C$93,454 (2025).</small>
+          </div>
+          <div class="field field-wide">
+            <label for="contributorType" data-text="lblContributor">Contributor Type</label>
+            <select id="contributorType" name="contributorType">
+              <option value="employee" data-text="optEmployee" selected>Employee (5.95% / 4%)</option>
+              <option value="self_employed" data-text="optSelfEmployed">Self-Employed (11.9% / 8%)</option>
+            </select>
+            <small class="hint" data-text="hintContributor">Employees pay 5.95% CPP1 + 4.00% CPP2 (employer matches). Self-employed pay both halves (11.90% / 8.00%).</small>
+          </div>
+          <div class="field field-wide">
+            <label for="oasThresholdYear" data-text="lblOasYear">OAS Threshold Year</label>
+            <select id="oasThresholdYear" name="oasThresholdYear">
+              <option value="tax_year_2026" data-text="optOas2026" selected>2026 Income (C$95,323)</option>
+              <option value="tax_year_2025" data-text="optOas2025">2025 Income (C$93,454)</option>
+            </select>
+            <small class="hint" data-text="hintOasYear">2026 income year (C$95,323) sets Jul 2027–Jun 2028 recovery; 2025 (C$93,454) sets Jul 2026–Jun 2027.</small>
+          </div>
         </div>
-      </div>
-      <div id="strategyCards" class="strategy-grid"></div>
-      <p class="disclaimer" data-text="disclaimer"></p>
+
+        <div class="storage-bar">
+          <label class="toggle-label">
+            <input id="saveToggle" type="checkbox">
+            <span data-text="saveToggle">Save in this browser</span>
+          </label>
+          <div class="clear-controls">
+            <button id="clearSavedBtn" type="button" class="btn-sm" hidden data-text="clearSaved">Clear saved data</button>
+            <button id="confirmClearBtn" type="button" class="btn-sm btn-danger" hidden data-text="confirmClear">Confirm clear?</button>
+            <button id="cancelClearBtn" type="button" class="btn-sm" hidden data-text="cancelBtn">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="section-head">
+          <h2 id="resultsHeading" data-text="resultsHeading">2026 CPP Contributions &amp; OAS Clawback</h2>
+          <div class="action-row">
+            <button id="copyBtn" type="button" class="btn-sm" data-text="copyBtn">Copy</button>
+            <button id="csvBtn" type="button" class="btn-sm" data-text="csvBtn">Export CSV</button>
+            <button id="shareBtn" type="button" class="btn-sm" data-text="shareBtn">Share</button>
+            <button id="printBtn" type="button" class="btn-sm" data-text="printBtn">Print A4</button>
+          </div>
+        </div>
+
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi kpi-primary">
+            <span class="kpi-label" data-text="kpiTotalCpp">Total CPP (CPP1 + CPP2)</span>
+            <strong id="kpiTotalCppVal" class="kpi-value">C$4,230.45</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiOasAnnual">OAS Recovery Tax (Annual)</span>
+            <strong id="kpiOasAnnualVal" class="kpi-value">C$701.55</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiOasMonthly">OAS Clawback (Monthly)</span>
+            <strong id="kpiOasMonthlyVal" class="kpi-value">C$58.46</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiCombined">Combined CPP + OAS Tax</span>
+            <strong id="kpiCombinedVal" class="kpi-value">C$4,932.00</strong>
+          </div>
+        </div>
+
+        <div class="breakdown-block">
+          <h3 data-text="breakdownHeading">Itemized 2026 CRA Statutory Breakdown</h3>
+          <dl class="kv-list">
+            <div><dt data-text="rowCpp1Earnings">CPP1 Pensionable Earnings (C$3.5k–C$74.6k)</dt><dd id="rowCpp1EarningsVal">—</dd></div>
+            <div><dt data-text="rowCpp1Contrib">CPP1 Contribution (Base + 1st Additional)</dt><dd id="rowCpp1ContribVal">—</dd></div>
+            <div><dt data-text="rowCpp2Earnings">CPP2 Pensionable Earnings (C$74.6k–C$85k)</dt><dd id="rowCpp2EarningsVal">—</dd></div>
+            <div><dt data-text="rowCpp2Contrib">CPP2 Contribution (2nd Additional)</dt><dd id="rowCpp2ContribVal">—</dd></div>
+            <div><dt data-text="rowTotalCpp">Total Annual CPP Contribution</dt><dd id="rowTotalCppVal">—</dd></div>
+            <div><dt data-text="rowEmployerMatch">Employer Matching CPP Contribution</dt><dd id="rowEmployerMatchVal">—</dd></div>
+            <div><dt data-text="rowOasThreshold">OAS Recovery Tax Threshold</dt><dd id="rowOasThresholdVal">—</dd></div>
+            <div><dt data-text="rowOasExcess">Income Above OAS Threshold</dt><dd id="rowOasExcessVal">—</dd></div>
+            <div><dt data-text="rowOasAnnual">OAS Recovery Tax (15% of Excess)</dt><dd id="rowOasAnnualVal">—</dd></div>
+            <div><dt data-text="rowOasMonthly">Estimated Monthly OAS Reduction</dt><dd id="rowOasMonthlyVal">—</dd></div>
+            <div><dt data-text="rowCombined">Combined CPP + OAS Recovery Tax</dt><dd id="rowCombinedVal">—</dd></div>
+            <div><dt data-text="rowMaxBenefitRef">2026 Max Monthly CPP Pension (Age 65 Ref)</dt><dd id="rowMaxBenefitRefVal" data-text="maxBenefitRefVal">C$1,507.65 / mo (Jan 2026)</dd></div>
+          </dl>
+        </div>
+
+        <p id="toastStatus" class="toast-status" role="status" aria-live="polite"></p>
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <div class="section-head">
+            <label for="manualCopyArea" data-text="manualCopyLabel">Clipboard blocked — select and copy the text below:</label>
+            <button id="closeManualCopyBtn" type="button" class="btn-sm" data-text="close">Close</button>
+          </div>
+          <textarea id="manualCopyArea" readonly rows="4"></textarea>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel sources-panel" aria-labelledby="sourcesHeading">
+      <h2 id="sourcesHeading" data-text="sourcesHeading">Legal Basis (2026) &amp; Scope Limits</h2>
+      <p class="caveat" data-text="caveatText"></p>
+      <ul class="source-list">
+        <li><a href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/canada-pension-plan-cpp/cpp-contribution-rates-maximums-exemptions.html" target="_blank" rel="noopener noreferrer">Canada Revenue Agency (CRA) — CPP Contribution Rates, Maximums and Exemptions (2026 YMPE C$74,600 / YAMPE C$85,000)</a></li>
+        <li><a href="https://www.canada.ca/en/services/benefits/publicpensions/cpp/old-age-security/recovery-tax.html" target="_blank" rel="noopener noreferrer">Government of Canada (Service Canada / CRA) — Old Age Security (OAS) Pension Recovery Tax (15% Above C$95,323)</a></li>
+      </ul>
     </section>
   </main>
 
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-
-    <h3 data-text="helpSectionGuide"></h3>
-    <p id="guideP1"></p>
-    <p id="guideP2"></p>
-    <p id="guideP3"></p>
-
-    <h3 data-text="helpDisclaimerTitle"></h3>
-    <p class="dialog-disclaimer" data-text="disclaimer"></p>
-
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog-head">
+      <h2 id="aboutTitle" data-text="about">About</h2>
+      <button id="closeAboutBtn" type="button" class="btn-sm" data-text="close">Close</button>
+    </div>
+    <p data-text="aboutBody"></p>
+    <p class="meta-line">Rule Set: <code>ca-cpp-oas-2026</code> · <span id="activeVersion">v003</span> · <a href="./LICENSE" dir="ltr">MIT License</a> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="ca-cpp-oas.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <div class="update-row">
+      <span data-text="browserUpdates">Automatic online updates</span>
+      <button id="update" type="button" class="btn-sm" hidden data-text="checkUpdate">Check for updates</button>
+      <span id="updateStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="versions" hidden>
+      <p id="versionNotice"></p>
+      <div id="pastVersions"></div>
+      <button id="allVersions" type="button" class="btn-sm" hidden></button>
+    </div>
     <!-- /web:install -->
-    <footer>
-      <p data-text="author"></p>
-      <div class="footer-links">
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ca-cpp-oas&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
-        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">See other apps by TaiOne ↗</a>
-        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
-      </div>
-    </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
 </body>
 </html>

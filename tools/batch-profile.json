@@ -1,0 +1,69 @@
+{
+  "version": "1.2.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "CA-CPP-OAS-AMOUNT: Strict non-negative CAD parser (0.00..10000000.00, 2 decimal places / cents, ungrouped, unsigned)",
+      "regional": true
+    },
+    "pensionableEarningsField": {
+      "kind": "field",
+      "basis": "Annual pensionable earnings in CAD (0.00..10000000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "netWorldIncomeField": {
+      "kind": "field",
+      "basis": "Annual net world income in CAD (0.00..10000000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "contributorTypeField": {
+      "kind": "field",
+      "basis": "Contributor type enum (employee / self_employed)",
+      "regional": true
+    },
+    "oasThresholdYearField": {
+      "kind": "field",
+      "basis": "OAS recovery tax threshold year enum (tax_year_2026 / tax_year_2025)",
+      "regional": true
+    },
+    "cppBasicExemption": {
+      "kind": "boundary",
+      "basis": "CRA 2026 CPP basic exemption C$3,500.00: <= 3,500.00 has C$0 pensionable earnings; 3,500.01 has C$0.01",
+      "regional": true
+    },
+    "cppYmpe2026": {
+      "kind": "boundary",
+      "basis": "CRA 2026 YMPE ceiling C$74,600.00: reaches CPP1 maximum at 74,600.00 and enters CPP2 band above 74,600.00",
+      "regional": true
+    },
+    "cppYampe2026": {
+      "kind": "boundary",
+      "basis": "CRA 2026 YAMPE ceiling C$85,000.00: reaches CPP2 maximum (C$416.00 employee / C$832.00 self-employed) at 85,000.00",
+      "regional": true
+    },
+    "oasThreshold2026": {
+      "kind": "boundary",
+      "basis": "Service Canada 2026 OAS recovery tax threshold C$95,323.00: <= 95,323.00 pays C$0 clawback; > 95,323.00 triggers 15% recovery",
+      "regional": true
+    }
+  }
+}

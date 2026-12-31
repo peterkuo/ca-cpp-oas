@@ -1,0 +1,241 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": ",",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": 0,
+    "grouped": [
+      "74,600.00",
+      null
+    ],
+    "min": "0",
+    "max": "1000000000",
+    "extra": [
+      [
+        "0",
+        0
+      ],
+      [
+        "0.00",
+        0
+      ],
+      [
+        "3500.00",
+        350000
+      ],
+      [
+        "74600.00",
+        7460000
+      ],
+      [
+        "85000.00",
+        8500000
+      ],
+      [
+        "95323.00",
+        9532300
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "74600.123",
+        null
+      ]
+    ],
+    "basis": "CA-CPP-OAS-AMOUNT: Strict non-negative CAD parser (0.00..10000000.00, 2 decimal places / cents, ungrouped, unsigned)"
+  },
+  "fields": {
+    "pensionableEarningsField": {
+      "field": "pensionableEarningsCad",
+      "outputId": "totalCppCad",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "50000.00",
+        276675
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "10000000.01",
+          null
+        ],
+        [
+          "74,600.00",
+          null
+        ],
+        [
+          "50000.123",
+          null
+        ]
+      ],
+      "basis": "Annual pensionable earnings in CAD (0.00..10000000.00, ungrouped, <=2dp)"
+    },
+    "netWorldIncomeField": {
+      "field": "netWorldIncomeCad",
+      "outputId": "oasClawbackCad",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "115323.00",
+        300000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "10000000.01",
+          null
+        ],
+        [
+          "100,000.00",
+          null
+        ],
+        [
+          "95323.123",
+          null
+        ]
+      ],
+      "basis": "Annual net world income in CAD (0.00..10000000.00, ungrouped, <=2dp)"
+    },
+    "contributorTypeField": {
+      "field": "contributorType",
+      "outputId": "totalCppCad",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "self_employed",
+        846090
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "employer",
+          null
+        ],
+        [
+          "qpp",
+          null
+        ]
+      ],
+      "basis": "Contributor type enum (employee / self_employed)"
+    },
+    "oasThresholdYearField": {
+      "field": "oasThresholdYear",
+      "outputId": "oasThresholdCad",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "tax_year_2025",
+        9345400
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "tax_year_2024",
+          null
+        ],
+        [
+          "2026",
+          null
+        ]
+      ],
+      "basis": "OAS recovery tax threshold year enum (tax_year_2026 / tax_year_2025)"
+    }
+  },
+  "boundaries": {
+    "cppBasicExemption": {
+      "field": "pensionableEarningsCad",
+      "outputId": "cpp1PensionableCad",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "3499.99",
+        0
+      ],
+      "at": [
+        "3500.00",
+        0
+      ],
+      "after": [
+        "3500.01",
+        1
+      ],
+      "basis": "CRA 2026 CPP basic exemption C$3,500.00: <= 3,500.00 has C$0 pensionable earnings; 3,500.01 has C$0.01"
+    },
+    "cppYmpe2026": {
+      "field": "pensionableEarningsCad",
+      "outputId": "isAtYmpeMax",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "74599.99",
+        false
+      ],
+      "at": [
+        "74600.00",
+        true
+      ],
+      "after": [
+        "74600.01",
+        true
+      ],
+      "basis": "CRA 2026 YMPE ceiling C$74,600.00: reaches CPP1 maximum at 74,600.00 and enters CPP2 band above 74,600.00"
+    },
+    "cppYampe2026": {
+      "field": "pensionableEarningsCad",
+      "outputId": "isAtYampeMax",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "84999.99",
+        false
+      ],
+      "at": [
+        "85000.00",
+        true
+      ],
+      "after": [
+        "85000.01",
+        true
+      ],
+      "basis": "CRA 2026 YAMPE ceiling C$85,000.00: reaches CPP2 maximum (C$416.00 employee / C$832.00 self-employed) at 85,000.00"
+    },
+    "oasThreshold2026": {
+      "field": "netWorldIncomeCad",
+      "outputId": "hasOasClawback",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "95322.99",
+        false
+      ],
+      "at": [
+        "95323.00",
+        false
+      ],
+      "after": [
+        "95323.01",
+        true
+      ],
+      "basis": "Service Canada 2026 OAS recovery tax threshold C$95,323.00: <= 95,323.00 pays C$0 clawback; > 95,323.00 triggers 15% recovery"
+    }
+  }
+}

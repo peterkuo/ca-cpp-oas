@@ -1,0 +1,64 @@
+{
+  "slug": "ca-cpp-oas",
+  "region": "CA",
+  "modelFamily": "M04",
+  "defaultLang": "en",
+  "themeColor": "#b91c1c",
+  "bgColor": "#f7f7f4",
+  "displayNameEn": "CPP & OAS Clawback (Canada)",
+  "displayNameZh": "加拿大 CPP 與 OAS 扣減試算",
+  "shortName": "Canada CPP & OAS",
+  "descriptionEn": "Calculate 2026 Canada CPP1/CPP2 payroll contributions (YMPE C$74,600 @ 5.95%, YAMPE C$85,000 @ 4.00%, employee or self-employed) and 15% OAS recovery tax clawback above C$95,323 (2026) or C$93,454 (2025) offline.",
+  "langs": ["en", "fr", "zh-TW"],
+  "presets": {
+    "ympe74600": {
+      "pensionableEarningsCad": "74600.00",
+      "netWorldIncomeCad": "100000.00",
+      "contributorType": "employee",
+      "oasThresholdYear": "tax_year_2026"
+    },
+    "yampe85000": {
+      "pensionableEarningsCad": "85000.00",
+      "netWorldIncomeCad": "115323.00",
+      "contributorType": "employee",
+      "oasThresholdYear": "tax_year_2026"
+    },
+    "selfEmp85k": {
+      "pensionableEarningsCad": "85000.00",
+      "netWorldIncomeCad": "90000.00",
+      "contributorType": "self_employed",
+      "oasThresholdYear": "tax_year_2026"
+    },
+    "retiree120k": {
+      "pensionableEarningsCad": "0.00",
+      "netWorldIncomeCad": "120000.00",
+      "contributorType": "employee",
+      "oasThresholdYear": "tax_year_2026"
+    }
+  },
+  "directoryNames": {
+    "en": "CPP & OAS Clawback (Canada)",
+    "zh-TW": "加拿大 CPP 與 OAS 扣減試算",
+    "zh-CN": "加拿大 CPP 与 OAS 扣减试算",
+    "ja": "カナダ CPP・OAS 減額試算",
+    "ko": "캐나다 CPP·OAS 환수 계산기",
+    "es": "CPP y recuperación OAS (Canadá)",
+    "pt": "CPP e redução do OAS (Canadá)",
+    "fr": "RPC et récupération SV (Canada)",
+    "de": "Kanada CPP & OAS-Kürzung",
+    "it": "CPP e recupero OAS (Canada)",
+    "ru": "Канада: CPP и удержание OAS",
+    "tr": "Kanada CPP ve OAS Kesintisi",
+    "ar": "حاسبة CPP وخصم OAS (كندا)",
+    "hi": "कनाडा CPP और OAS कटौती",
+    "bn": "কানাডা CPP ও OAS কর্তন",
+    "id": "Kalkulator CPP & OAS (Kanada)",
+    "vi": "Tính CPP & khấu trừ OAS (Canada)",
+    "th": "คำนวณ CPP และหักคืน OAS (แคนาดา)"
+  },
+  "lawScopeZh": "加拿大 CRA 與 Service Canada 2026 CPP1（免稅額 C$3,500、YMPE C$74,600、5.95%/11.90%）、CPP2（YAMPE C$85,000、4.00%/8.00%）與 OAS 15% 回收稅（2026 門檻 C$95,323／2025 門檻 C$93,454）之桌機雙欄、手機觸控與 A4 列印",
+  "taskSummaryZh": "加拿大 2026 CPP1/CPP2 繳費上限（YMPE/YAMPE）與 OAS 15% 回收稅即時試算、情境預設、CSV 匯出與 A4 列印",
+  "phoneMinimumZh": "觸控目標 ≥ 44px，首屏即見 3 項核心 KPI 指標（CPP 總繳費、OAS 年度回收稅、合計負擔）與完整明細",
+  "phoneReasonZh": "行動裝置快速試算 2026 加拿大 CPP1/CPP2 上限與 OAS 回收稅門檻",
+  "desktopReasonZh": "桌面瀏覽器核對 2026 CRA 官方 CPP1/CPP2 與 OAS 回收稅明細並匯出 CSV／列印 A4"
+}

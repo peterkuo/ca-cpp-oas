@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "ca-cpp-oas",
+  "defaultLang": "en",
+  "accent": "#b91c1c",
+  "accentSoft": "#fee2e2",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "54af1f9c1ba595f052e507b556b628ebd867ee57a18d9f2cc17d5791efe59906",
+    "site.js": "fa2e611e6ddb073cdc88cea282d605cd0b42fd099bf2649985b13a1286efd0ea",
+    "download.js": "8958d92369925e74900114afc2a81294fe447de76188398cef93d1f0871fbc0b",
+    "style.css": "19d2729a9992a327ed725d5dfd57b1a81f7a55df66a04ccb7a7a72c7febe03db"
+  }
+}
