@@ -89,7 +89,8 @@ const messages = {
     clearCorruptOnly: 'Clear corrupt data only',
     resetInputsToo: 'Clear & reset inputs',
     clearFailedNotice: 'Could not clear browser storage — please retry.',
-    retryClear: 'Retry clear'
+    retryClear: 'Retry clear',
+    shareApp: "Share this app"
   },
   fr: {
     title: 'Calculateur RPC1/RPC2 & Récupération SV 2026 (Canada)',
@@ -179,7 +180,8 @@ const messages = {
     clearCorruptOnly: 'Effacer seulement',
     resetInputsToo: 'Effacer et réinitialiser',
     clearFailedNotice: 'Échec de l’effacement du stockage — veuillez réessayer.',
-    retryClear: 'Réessayer'
+    retryClear: 'Réessayer',
+    shareApp: "Partager cette app"
   },
   'zh-TW': {
     title: '加拿大 2026 CPP1/CPP2 繳費與 OAS 回收稅試算',
@@ -269,7 +271,8 @@ const messages = {
     clearCorruptOnly: '僅清除毀損資料',
     resetInputsToo: '清除並重設輸入',
     clearFailedNotice: '清除瀏覽器資料失敗，請重試。',
-    retryClear: '重試清除'
+    retryClear: '重試清除',
+    shareApp: "分享這個 App"
   }
 };
 
